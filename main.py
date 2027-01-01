@@ -56,9 +56,13 @@ class Server:
 			print("Creating config.json...")
 			Config.create_config()
 
-		self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-		self.server.bind((self.ip, self.port))
-		self.server.listen()
+		try:
+			self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+			self.server.bind((self.ip, self.port))
+			self.server.listen()
+		except OSError:
+			self.server.close()
+			raise
 		self._running = True
 		_(f'Server started! Ip: {self.ip}, Port: {self.port}')
 		try:
@@ -137,7 +141,12 @@ def main(argv=None):
 	except ValueError as error:
 		print(f'[ERROR] {error}')
 		return 2
-	server.start()
+	try:
+		server.start()
+	except OSError as error:
+		server.close()
+		print(f'[ERROR] Could not listen on {args.host}:{args.port}: {error}')
+		return 1
 	return 0
 
 

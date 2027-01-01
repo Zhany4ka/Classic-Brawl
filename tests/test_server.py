@@ -1,5 +1,7 @@
 import os
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest import mock
 
 import main
@@ -94,6 +96,21 @@ class ServerTests(unittest.TestCase):
             thread.run()
         self.assertTrue(socket.closed)
         self.assertEqual(socket.sent, [])
+
+    def test_main_reports_listen_failure(self):
+        output = StringIO()
+        with mock.patch.object(Server, "start", side_effect=OSError("address in use")):
+            with redirect_stdout(output):
+                code = main.main(["--host", "127.0.0.1", "--port", "9339"])
+        self.assertEqual(code, 1)
+        self.assertIn("Could not listen", output.getvalue())
+
+    def test_main_reports_invalid_port(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            code = main.main(["--host", "127.0.0.1", "--port", "0"])
+        self.assertEqual(code, 2)
+        self.assertIn("Port must be between", output.getvalue())
 
 
 if __name__ == "__main__":
