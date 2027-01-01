@@ -31,8 +31,12 @@ class Edit_Settings_Message(BSMessageReader):
         self.friendlyFamilly = self.read_Vint() # Family friendly | 1 = true, 0 = false
 
     def process(self):
+        if self.player.club_low_id == 0:
+            return
         # Replacing value   
-        DataBase.replaceClubValue(self, self.player.club_low_id, self.clubDescription, self.badgeID, self.clubType, self.requiredTrophies, self.friendlyFamilly)
+        updated = DataBase.replaceClubValue(self, self.player.club_low_id, self.clubDescription, self.badgeID, self.clubType, self.requiredTrophies, self.friendlyFamilly)
+        if not updated:
+            return
         
         # Sending confirmation and updated data
         AllianceEditOkMessage(self.client, self.player).send()

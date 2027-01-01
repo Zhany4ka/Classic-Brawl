@@ -431,6 +431,8 @@ class DataBase:
         db = TinyDB('Database/Club/club.db')
         query = Query()
         data = db.search(query.clubID == self.player.club_low_id)
+        if not data or not isinstance(data[0].get("info"), dict):
+            return False
         club_data = data[0]
 
         club_data["info"]['description'] = inf1
@@ -440,6 +442,7 @@ class DataBase:
         club_data["info"]['friendlyfamily'] = inf5
 
         db.update(club_data, query.clubID == self.player.club_low_id)
+        return True
 
     def GetmsgCount(self, clubID):
         db = TinyDB('Database/Club/chat.db')

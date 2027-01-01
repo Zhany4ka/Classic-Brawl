@@ -7,8 +7,12 @@ from Packets.Messages.Client.Alliance.Ask_For_Alliance_Data_Message import (
     AskForAllianceDataMessage,
 )
 from Packets.Messages.Client.Alliance.Create_Message import Create_Message
+from Packets.Messages.Client.Alliance.Edit_Settings_Message import Edit_Settings_Message
 from Packets.Messages.Client.Alliance.Join_Message import Join_Message
 from Packets.Messages.Client.Alliance.Leave_Message import Leave_Message
+from Packets.Messages.Client.Alliance.Promote_Alliance_Member_Message import (
+    Promote_Alliance_Member_Message,
+)
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
@@ -52,6 +56,28 @@ def alliance_data_payload(club_id, high_id=0):
     writer = Writer(None)
     writer.writeInt(high_id)
     writer.writeInt(club_id)
+    return writer.buffer
+
+
+def edit_club_payload(
+    description="New description",
+    badge=7,
+    club_type=2,
+    required=500,
+    family=1,
+):
+    writer = Writer(None)
+    writer.writeString(description)
+    for value in (0, badge, 0, 1, club_type, required, family):
+        writer.writeVint(value)
+    return writer.buffer
+
+
+def promote_payload(low_id, role, high_id=0):
+    writer = Writer(None)
+    writer.writeInt(high_id)
+    writer.writeInt(low_id)
+    writer.writeVint(role)
     return writer.buffer
 
 
@@ -313,6 +339,93 @@ class AllianceDataTests(AllianceTestCase):
             with self.subTest(club_id=club_id):
                 socket = self.ask(alice, club_id)
                 self.assertEqual(socket.ids(), [24104])
+
+
+class EditClubTests(AllianceTestCase):
+    def edit(self, player, **kwargs):
+        socket = RecordingSocket()
+        message = Edit_Settings_Message(socket, player, edit_club_payload(**kwargs))
+        message.decode()
+        message.process()
+        return socket
+
+    def test_settings_update_the_club_and_confirm(self):
+        alice = self.make_account()
+        self.make_club(alice)
+
+        socket = self.edit(
+            alice,
+            description="New description",
+            badge=7,
+            club_type=2,
+            required=500,
+            family=1,
+        )
+
+        self.assertEqual(socket.ids(), [24333, 24399])
+        info = self.club_rows()[0]["info"]
+        self.assertEqual(info["description"], "New description")
+        self.assertEqual(info["badgeID"], 7)
+        self.assertEqual(info["type"], 2)
+        self.assertEqual(info["trophiesneeded"], 500)
+        self.assertEqual(info["friendlyfamily"], 1)
+
+    def test_editing_without_a_club_is_ignored(self):
+        alice = self.make_account()
+        socket = self.edit(alice)
+        self.assertEqual(socket.sent, [])
+        self.assertEqual(self.club_rows(), [])
+
+
+class PromoteMemberTests(AllianceTestCase):
+    def promote(self, player, target_low_id, role=3):
+        socket = RecordingSocket()
+        message = Promote_Alliance_Member_Message(
+            socket, player, promote_payload(target_low_id, role)
+        )
+        message.decode()
+        message.process()
+        return socket
+
+    def make_member(self, name="Bob", low_id=222333444):
+        player = self.make_player(
+            token="test-token-" + name.lower(), name=name, low_id=low_id
+        )
+        DataBase.createAccount(self.holder(player))
+        return player
+
+    def test_promoting_a_member_updates_the_account(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_member()
+        join_club(bob, alice.club_low_id)
+
+        socket = self.promote(alice, bob.low_id, role=3)
+
+        self.assertEqual(socket.ids(), [24333])
+        loaded = self.make_player(token="test-token-bob")
+        DataBase.loadAccount(self.holder(loaded))
+        self.assertEqual(loaded.club_role, 3)
+
+    def test_unknown_member_or_role_is_rejected(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_member()
+        join_club(bob, alice.club_low_id)
+
+        for target_low_id, role in ((999, 3), (bob.low_id, 9)):
+            with self.subTest(target=target_low_id, role=role):
+                socket = self.promote(alice, target_low_id, role)
+                self.assertEqual(socket.ids(), [24104])
+
+        loaded = self.make_player(token="test-token-bob")
+        DataBase.loadAccount(self.holder(loaded))
+        self.assertEqual(loaded.club_role, 1)
+
+    def test_promoting_without_a_club_is_ignored(self):
+        alice = self.make_account()
+        socket = self.promote(alice, 222333444, role=3)
+        self.assertEqual(socket.sent, [])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 from Packets.Messages.Server.Alliance.Events.AllianceRoleChangedOKMessage import AllianceRoleChangedOKMessage
+from Packets.Messages.Server.OutOfSyncMessage import OutOfSyncMessage
 from Utils.Helpers import Helpers
 from Database.DatabaseManager import DataBase
 from random import choice
@@ -20,10 +21,21 @@ class Promote_Alliance_Member_Message(BSMessageReader):
         self.TargetedRole = self.read_Vint()
 
     def process(self):
-        print("HighID", self.TargetHighID, "LowID", self.TargetLowID, "Role", self.TargetedRole)
+        if self.player.club_low_id == 0:
+            return
+        if not DataBase.loadClub(self, self.player.club_low_id):
+            return
+        if self.TargetLowID not in self.plrids:
+            OutOfSyncMessage(self.client, self.player, 'Player is not in this club').send()
+            return
+        if self.TargetedRole not in (1, 2, 3, 4):
+            OutOfSyncMessage(self.client, self.player, 'Unknown club role').send()
+            return
 
         # Replacing value
-        DataBase.replaceOtherValue(self, self.TargetLowID, 'clubRole', self.TargetedRole)
+        if not DataBase.replaceOtherValue(self, self.TargetLowID, 'clubRole', self.TargetedRole):
+            OutOfSyncMessage(self.client, self.player, 'Player account not found').send()
+            return
         
         # Sending confirmation and updated data
         AllianceRoleChangedOKMessage(self.client, self.player).send()
