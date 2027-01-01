@@ -199,5 +199,59 @@ class LobbyUpdateGuardTests(GameroomTestCase):
                 self.assertEqual(TinyDB("Database/Gameroom/gameroom.db").all(), [])
 
 
+class TeamChangeMemberSettingsTests(GameroomTestCase):
+    def make_message(self, player, socket, *payload_values):
+        message = TeamChangeMemberSettingsMessage(
+            socket, player, vints(*payload_values)
+        )
+        message.decode()
+        return message
+
+    def test_selecting_a_skin_updates_the_brawler_and_its_cards(self):
+        player = self.make_room_player()
+        socket = RecordingSocket()
+
+        message = self.make_message(player, socket, 16, 29, 1)
+        message.process()
+
+        self.assertEqual(player.brawler_id, 1)
+        self.assertEqual(player.starpower, 77)
+        self.assertEqual(player.gadget, 273)
+        self.assertEqual(socket.ids(), [24124])
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=self.ROOM_ID))
+        DataBase.loadGameroom(reader)
+        saved = reader.playersdata["123456789"]
+        self.assertEqual(saved["brawlerID"], 1)
+        self.assertEqual(saved["starpower"], 77)
+        self.assertEqual(saved["gadget"], 273)
+
+    def test_unknown_setting_type_or_skin_changes_nothing(self):
+        for payload_values in ((16, 16, 0), (16, 29, 99999)):
+            with self.subTest(payload=payload_values):
+                player = self.make_room_player()
+                socket = RecordingSocket()
+
+                message = self.make_message(player, socket, *payload_values)
+                message.process()
+
+                self.assertEqual(player.brawler_id, 0)
+                self.assertEqual(player.starpower, 0)
+                self.assertEqual(player.gadget, 0)
+                self.assertEqual(socket.sent, [])
+
+    def test_starpower_setting_keeps_the_selected_brawler(self):
+        player = self.make_room_player()
+        socket = RecordingSocket()
+
+        message = self.make_message(player, socket, 23, 77)
+        message.process()
+
+        self.assertEqual(player.brawler_id, 0)
+        self.assertEqual(player.starpower, 77)
+        self.assertEqual(player.gadget, 255)
+        self.assertEqual(socket.ids(), [24124])
+
+
 if __name__ == "__main__":
     unittest.main()

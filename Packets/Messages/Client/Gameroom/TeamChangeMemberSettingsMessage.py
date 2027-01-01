@@ -24,12 +24,22 @@ class TeamChangeMemberSettingsMessage(BSMessageReader):
         if self.player.room_id == 0:
             return
         if self.csv_id == 29:
-            self.player.brawler_id = Characters.get_brawler_by_skin_id(self, self.BrawlerSkinId)
-            self.player.starpower = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 4)
-            self.player.gadget = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 5)
+            brawler_id = Characters.get_brawler_by_skin_id(self, self.BrawlerSkinId)
+            if brawler_id is None:
+                return
+            self.player.brawler_id = brawler_id
+            starpower = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 4)
+            gadget = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 5)
+        elif hasattr(self, "StarpowerID"):
+            starpower = self.StarpowerID
+            gadget = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 5)
         else:
-            self.player.starpower = self.StarpowerID
-            self.player.gadget = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 5)
+            return
+
+        if starpower is not None:
+            self.player.starpower = starpower
+        if gadget is not None:
+            self.player.gadget = gadget
         
         DataBase.replaceValue(self, 'starpower', self.player.starpower)
         DataBase.replaceValue(self, 'gadget', self.player.gadget)
