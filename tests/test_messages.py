@@ -2,6 +2,7 @@ import unittest
 
 from Database.DatabaseManager import DataBase
 from Logic.Player import Players
+from Packets.Messages.Client.Home.AvatarNameCheckRequestMessage import AvatarNameCheckRequestMessage
 from Packets.Messages.Client.Login.LoginMessage import LoginMessage
 from Packets.Messages.Client.Login.ClientHelloMessage import ClientHelloMessage
 from Packets.Messages.Client.SetNameMessage import SetNameMessage
@@ -179,6 +180,38 @@ class LoginFailureTests(unittest.TestCase):
         message.process()
         self.assertEqual(len(socket.sent), 1)
         self.assertEqual(response_id(socket), 20103)
+
+
+class AvatarNameCheckTests(unittest.TestCase):
+    def test_check_does_not_rename_player_and_echoes_requested_name(self):
+        from Logic.Device import Device
+
+        player = Players(Device(None))
+        player.name = "Alice"
+        socket = FakeSocket()
+        message = AvatarNameCheckRequestMessage(socket, player, name_payload("Bob"))
+        message.decode()
+        self.assertEqual(message.requested_name, "Bob")
+        self.assertEqual(player.name, "Alice")
+
+        message.process()
+        self.assertEqual(response_id(socket), 20300)
+        frame = socket.sent[0]
+        payload = frame[7:7 + 12]
+        self.assertEqual(payload, b"\x00" + b"\x00" * 4 + (3).to_bytes(4, "big") + b"Bob")
+        self.assertEqual(player.name, "Alice")
+
+    def test_response_defaults_to_current_player_name(self):
+        from Logic.Device import Device
+        from Packets.Messages.Server.Home.AvatarNameCheckResponseMessage import (
+            AvatarNameCheckResponseMessage,
+        )
+
+        player = Players(Device(None))
+        player.name = "Alice"
+        socket = FakeSocket()
+        AvatarNameCheckResponseMessage(socket, player).send()
+        self.assertIn(b"Alice", socket.sent[0])
 
 
 if __name__ == "__main__":

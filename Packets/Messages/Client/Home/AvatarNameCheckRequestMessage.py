@@ -10,7 +10,7 @@ class AvatarNameCheckRequestMessage(BSMessageReader):
         self.client = client
 
     def decode(self):
-        self.player.name = self.read_string()
+        self.requested_name = self.read_string()
 
     def process(self):
-        AvatarNameCheckResponseMessage(self.client, self.player).send()
+        AvatarNameCheckResponseMessage(self.client, self.player, self.requested_name).send()
