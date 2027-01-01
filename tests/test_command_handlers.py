@@ -1,6 +1,9 @@
 import unittest
 
 from Database.DatabaseManager import DataBase
+from Packets.Commands.Client.LogicSetPlayerNameColorCommand import (
+    LogicSetPlayerNameColorCommand,
+)
 from Packets.Commands.Client.LogicRemoveNewTagBrawler import LogicRemoveNewTagBrawler
 from Packets.Commands.Client.LogicUpgradeBrawler import Upgrade_Brawler
 from Utils.Writer import Writer
@@ -109,6 +112,21 @@ class RemoveNewTagTests(CommandHandlerTestCase):
 
         self.assertEqual(player.Brawler_newTag["0"], 0)
         self.assertEqual(self.reload().Brawler_newTag["0"], 0)
+
+
+class NameColorCommandTests(CommandHandlerTestCase):
+    def test_name_color_is_applied_and_persisted(self):
+        player = self.make_account()
+        socket = RecordingSocket()
+        message = LogicSetPlayerNameColorCommand(
+            socket, player, command_payload(0, 0, 0, 0, 0, 5)
+        )
+        message.decode()
+        message.process()
+
+        self.assertEqual(player.name_color, 5)
+        self.assertEqual(self.reload().name_color, 5)
+        self.assertEqual(socket.sent, [])
 
 
 if __name__ == "__main__":

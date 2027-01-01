@@ -18,4 +18,5 @@ class LogicSetPlayerNameColorCommand(BSMessageReader):
 
 
     def process(self):
+        self.player.name_color = self.namecolor
         DataBase.replaceValue(self, 'namecolor', self.namecolor)
