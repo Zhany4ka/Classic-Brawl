@@ -14,5 +14,7 @@ class TeamUseGadgetMessage(BSMessageReader):
         self.use_gadget = self.read_Vint()
 
     def process(self):
+        if self.player.room_id == 0:
+            return
         DataBase.replaceGameroomValue(self, 'useGadget', self.use_gadget, "room")
         TeamGameroomDataMessage(self.client, self.player).send()

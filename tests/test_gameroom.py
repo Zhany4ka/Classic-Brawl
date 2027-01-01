@@ -6,8 +6,18 @@ from tinydb import TinyDB
 
 from Database.DatabaseManager import DataBase
 from Logic.EventSlots import EventSlots
+from Packets.Messages.Client.Gameroom.TeamChangeMemberSettingsMessage import (
+    TeamChangeMemberSettingsMessage,
+)
 from Packets.Messages.Client.Gameroom.TeamCreateMessage import TeamCreateMessage
 from Packets.Messages.Client.Gameroom.TeamLeaveMessage import TeamLeaveMessage
+from Packets.Messages.Client.Gameroom.TeamSetLocationMessage import (
+    TeamSetLocationMessage,
+)
+from Packets.Messages.Client.Gameroom.TeamSetRankedLocationMessage import (
+    TeamSetRankedLocationMessage,
+)
+from Packets.Messages.Client.Gameroom.TeamUseGadgetMessage import TeamUseGadgetMessage
 from Packets.Messages.Server.Gameroom.TeamGameroomDataMessage import TeamGameroomDataMessage
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
@@ -107,6 +117,13 @@ def create_payload(map_slot, map_id, room_type=0):
     return writer.buffer
 
 
+def vints(*values):
+    writer = Writer(None)
+    for value in values:
+        writer.writeVint(value)
+    return writer.buffer
+
+
 class TeamCreateTests(GameroomTestCase):
     def make_message(self, player, map_slot=1, map_id=-64, socket=None):
         socket = socket or RecordingSocket()
@@ -158,6 +175,28 @@ class TeamCreateTests(GameroomTestCase):
         reloaded = self.make_player(token="test-token-alice")
         DataBase.loadAccount(self.holder(reloaded))
         self.assertEqual(reloaded.room_id, 222)
+
+
+class LobbyUpdateGuardTests(GameroomTestCase):
+    def test_handlers_ignore_updates_when_no_room_is_joined(self):
+        cases = (
+            (TeamUseGadgetMessage, (1,)),
+            (TeamSetLocationMessage, (0, 9)),
+            (TeamSetRankedLocationMessage, (15,)),
+            (TeamChangeMemberSettingsMessage, (23, 0)),
+        )
+        for handler, payload_values in cases:
+            with self.subTest(handler=handler.__name__):
+                player = self.make_player(token="test-token-alice", name="Alice")
+                DataBase.createAccount(self.holder(player))
+                socket = RecordingSocket()
+                message = handler(socket, player, vints(*payload_values))
+                message.decode()
+                message.process()
+
+                self.assertEqual(socket.sent, [])
+                self.assertEqual(player.room_id, 0)
+                self.assertEqual(TinyDB("Database/Gameroom/gameroom.db").all(), [])
 
 
 if __name__ == "__main__":

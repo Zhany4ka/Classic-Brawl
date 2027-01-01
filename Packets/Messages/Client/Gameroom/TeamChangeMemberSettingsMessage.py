@@ -21,6 +21,8 @@ class TeamChangeMemberSettingsMessage(BSMessageReader):
             self.BrawlerSkinId = self.read_Vint()
 
     def process(self):
+        if self.player.room_id == 0:
+            return
         if self.csv_id == 29:
             self.player.brawler_id = Characters.get_brawler_by_skin_id(self, self.BrawlerSkinId)
             self.player.starpower = Cards.get_spg_by_brawler_id(self, self.player.brawler_id, 4)

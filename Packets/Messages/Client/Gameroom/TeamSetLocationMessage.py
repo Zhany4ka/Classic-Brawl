@@ -15,6 +15,7 @@ class TeamSetLocationMessage(BSMessageReader):
 
 
     def process(self):
-        print(self.player.map_id)
+        if self.player.room_id == 0:
+            return
         DataBase.replaceGameroomValue(self, 'mapID', self.player.map_id, "room")
         TeamGameroomDataMessage(self.client, self.player).send()
