@@ -24,10 +24,18 @@ class Leave_Message(BSMessageReader):
         pass
 
     def process(self):
+        if self.player.club_low_id == 0:
+            return
+        if not DataBase.loadClub(self, self.player.club_low_id):
+            # The club was disbanded elsewhere; drop the stale membership.
+            self.player.club_low_id = 0
+            self.player.club_role = 0
+            DataBase.replaceValue(self, 'clubID', 0)
+            DataBase.replaceValue(self, 'clubRole', 0)
+            MyAllianceMessage(self.client, self.player, 0).send()
+            return
 
         # Removing member 
-        DataBase.loadClub(self, self.player.club_low_id)
-
         if self.clubmembercount == 1:
             DataBase.AddMember(self, self.player.club_low_id, self.player.low_id, self.player.name, 0)
 

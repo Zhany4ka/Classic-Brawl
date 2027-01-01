@@ -5,6 +5,7 @@ from tinydb import TinyDB
 from Database.DatabaseManager import DataBase
 from Packets.Messages.Client.Alliance.Create_Message import Create_Message
 from Packets.Messages.Client.Alliance.Join_Message import Join_Message
+from Packets.Messages.Client.Alliance.Leave_Message import Leave_Message
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
@@ -42,6 +43,14 @@ def join_club_payload(club_id, high_id=0):
     writer.writeInt(high_id)
     writer.writeInt(club_id)
     return writer.buffer
+
+
+def join_club(player, club_id):
+    socket = RecordingSocket()
+    message = Join_Message(socket, player, join_club_payload(club_id))
+    message.decode()
+    message.process()
+    return socket
 
 
 class AllianceTestCase(DatabaseTestCase):
@@ -186,6 +195,78 @@ class JoinClubTests(AllianceTestCase):
         self.assertEqual(rows[carol.club_low_id]["info"]["members"]["totalmembers"], 1)
         self.assertNotIn(str(bob.low_id), rows[carol.club_low_id]["info"]["members"])
         self.assertEqual(rows[alice.club_low_id]["info"]["members"]["totalmembers"], 2)
+
+
+class LeaveClubTests(AllianceTestCase):
+    def leave(self, player):
+        socket = RecordingSocket()
+        message = Leave_Message(socket, player, b"")
+        message.decode()
+        message.process()
+        return socket
+
+    def make_member(self, name="Bob", low_id=222333444):
+        player = self.make_player(
+            token="test-token-" + name.lower(), name=name, low_id=low_id
+        )
+        DataBase.createAccount(self.holder(player))
+        return player
+
+    def test_member_leaving_keeps_the_club_for_the_host(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_member()
+        join_club(bob, alice.club_low_id)
+
+        socket = self.leave(bob)
+
+        self.assertEqual(socket.ids(), [24333, 24399])
+        self.assertEqual(bob.club_low_id, 0)
+        self.assertEqual(bob.club_role, 0)
+        rows = self.club_rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["info"]["members"]["totalmembers"], 1)
+        self.assertNotIn(str(bob.low_id), rows[0]["info"]["members"])
+
+        reloaded = self.make_player(token="test-token-bob")
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.club_low_id, 0)
+        self.assertEqual(reloaded.club_role, 0)
+
+    def test_last_member_leaving_disbands_the_club(self):
+        alice = self.make_account()
+        self.make_club(alice)
+
+        socket = self.leave(alice)
+
+        self.assertEqual(socket.ids(), [24333, 24399])
+        self.assertEqual(alice.club_low_id, 0)
+        self.assertEqual(self.club_rows(), [])
+        self.assertEqual(self.chat_rows(), [])
+        loaded = self.reload()
+        self.assertEqual(loaded.club_low_id, 0)
+        self.assertEqual(loaded.club_role, 0)
+
+    def test_leaving_without_a_club_does_nothing(self):
+        alice = self.make_account()
+        socket = self.leave(alice)
+        self.assertEqual(socket.sent, [])
+
+    def test_stale_membership_is_cleared_when_the_club_is_gone(self):
+        alice = self.make_account()
+        DataBase.replaceValue(self.holder(alice), "clubID", 555)
+        DataBase.replaceValue(self.holder(alice), "clubRole", 2)
+        alice.club_low_id = 555
+        alice.club_role = 2
+
+        socket = self.leave(alice)
+
+        self.assertEqual(socket.ids(), [24399])
+        self.assertEqual(alice.club_low_id, 0)
+        self.assertEqual(alice.club_role, 0)
+        loaded = self.reload()
+        self.assertEqual(loaded.club_low_id, 0)
+        self.assertEqual(loaded.club_role, 0)
 
 
 if __name__ == "__main__":
