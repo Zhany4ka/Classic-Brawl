@@ -4,6 +4,9 @@ from types import SimpleNamespace
 from Database.DatabaseManager import DataBase
 from Logic.Device import Device
 from Logic.Player import Players
+from Packets.Messages.Client.Friend.AskForFriendSuggestionsMessage import (
+    AskForFriendSuggestionsMessage,
+)
 from Packets.Messages.Server.Home.PlayerProfileMessage import PlayerProfileMessage
 from tests.test_database import DatabaseTestCase
 
@@ -66,6 +69,42 @@ class ProfileTests(SocialTestCase):
         self.assertEqual(socket.ids(), [24113])
         self.assertIn(b"Alice", socket.sent[0])
         self.assertNotIn(b"Test Club", socket.sent[0])
+
+
+class FriendSuggestionTests(SocialTestCase):
+    def suggestions(self, viewer):
+        socket = RecordingSocket()
+        message = AskForFriendSuggestionsMessage(socket, viewer, b"")
+        message.decode()
+        message.process()
+        return socket
+
+    def make_viewer(self):
+        viewer = self.make_player(token="test-token-bob", name="Bob", low_id=222333444)
+        DataBase.createAccount(self.holder(viewer))
+        return viewer
+
+    def test_suggestions_render_players_with_stale_club_references(self):
+        alice = self.make_account()
+        DataBase.replaceValue(self.holder(alice), "clubID", 555)
+        viewer = self.make_viewer()
+
+        socket = self.suggestions(viewer)
+
+        self.assertEqual(socket.ids(), [20199])
+        self.assertIn(b"Alice", socket.sent[0])
+        self.assertIn(b"Bob", socket.sent[0])
+
+    def test_suggestions_include_existing_club_names(self):
+        alice = self.make_account()
+        self.make_club(alice, name="Test Club")
+        DataBase.replaceValue(self.holder(alice), "clubID", 555)
+        viewer = self.make_viewer()
+
+        socket = self.suggestions(viewer)
+
+        self.assertEqual(socket.ids(), [20199])
+        self.assertIn(b"Test Club", socket.sent[0])
 
 
 if __name__ == "__main__":

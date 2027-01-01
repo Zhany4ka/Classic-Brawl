@@ -36,9 +36,7 @@ class AddableFriendsMessage(Writer):
             self.writeInt(0)
             self.writeInt(0)
         
-            if player["clubID"] != 0:
-                DataBase.loadClub(self, player["clubID"])
-
+            if player["clubID"] != 0 and DataBase.loadClub(self, player["clubID"]):
                 self.writeBoolean(True)  # Is in club
            
                 self.writeInt(0)
