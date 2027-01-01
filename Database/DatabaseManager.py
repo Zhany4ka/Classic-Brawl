@@ -148,16 +148,39 @@ class DataBase:
         db = TinyDB('Database/Player/data.db')
         query = Query()
 
-        self.requested_val = db.search(query.token == str(self.player.token))[0]['info'][value_name]
+        data = db.search(query.token == str(self.player.token))
+        if not data or not isinstance(data[0].get('info'), dict):
+            self.requested_val = None
+        else:
+            self.requested_val = data[0]['info'].get(value_name)
 
 
     def replaceValue(self, value_name, new_value):
         db = TinyDB('Database/Player/data.db')
         query = Query()
         data = db.search(query.token == str(self.player.token))
+        if not data or not isinstance(data[0].get('info'), dict):
+            return False
         user_data = data[0]
         user_data["info"][str(value_name)] = new_value
         db.update(user_data, query.token == str(self.player.token))
+        return True
+
+    def replaceOtherValue(self, low_id, value_name, new_value):
+        """Update a stored field on another account selected by its low id."""
+        try:
+            wanted_id = int(low_id)
+        except (TypeError, ValueError):
+            return False
+        db = TinyDB('Database/Player/data.db')
+        query = Query()
+        for user_data in db.all():
+            info = user_data.get("info")
+            if isinstance(info, dict) and info.get("lowID") == wanted_id:
+                info[str(value_name)] = new_value
+                db.update(user_data, query.info.lowID == wanted_id)
+                return True
+        return False
 
 
     # Gameroom

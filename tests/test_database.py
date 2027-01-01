@@ -70,6 +70,44 @@ class AccountPersistenceTests(DatabaseTestCase):
         DataBase.loadAccount(self.holder(loaded))
         self.assertEqual(loaded.gems, 1234)
 
+    def test_replace_value_ignores_unknown_tokens(self):
+        stored = self.make_player(token="test-token-alice", name="Alice", low_id=111)
+        DataBase.createAccount(self.holder(stored))
+
+        holder = self.holder(self.make_player(token="unknown-token"))
+        self.assertFalse(DataBase.replaceValue(holder, "gems", 1234))
+
+        loaded = self.make_player(token="test-token-alice")
+        DataBase.loadAccount(self.holder(loaded))
+        self.assertEqual(loaded.gems, stored.gems)
+
+    def test_get_specified_value_returns_none_for_unknown_tokens(self):
+        holder = self.holder(self.make_player(token="unknown-token"))
+        holder.requested_val = "unchanged"
+        DataBase.getSpecifiedValue(holder, "gems")
+        self.assertIsNone(holder.requested_val)
+
+    def test_replace_other_value_updates_the_target_account(self):
+        alice = self.make_player(token="test-token-alice", name="Alice", low_id=111)
+        bob = self.make_player(token="test-token-bob", name="Bob", low_id=222)
+        DataBase.createAccount(self.holder(alice))
+        DataBase.createAccount(self.holder(bob))
+
+        self.assertTrue(DataBase.replaceOtherValue(DataBase(), 222, "clubRole", 2))
+
+        loaded = self.make_player(token="test-token-bob")
+        DataBase.loadAccount(self.holder(loaded))
+        self.assertEqual(loaded.club_role, 2)
+        alice_loaded = self.make_player(token="test-token-alice")
+        DataBase.loadAccount(self.holder(alice_loaded))
+        self.assertEqual(alice_loaded.club_role, 0)
+
+    def test_replace_other_value_ignores_unknown_or_malformed_ids(self):
+        DataBase.createAccount(self.holder(self.make_player()))
+        for low_id in (999, "not-a-number", None):
+            with self.subTest(low_id=low_id):
+                self.assertFalse(DataBase.replaceOtherValue(DataBase(), low_id, "clubRole", 2))
+
     def test_load_account_keeps_defaults_for_fields_missing_from_older_rows(self):
         from tinydb import TinyDB
 
