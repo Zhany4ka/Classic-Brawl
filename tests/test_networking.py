@@ -1,4 +1,5 @@
 import unittest
+import random
 
 from Utils.Networking import (
     ConnectionClosed,
@@ -13,9 +14,10 @@ from Utils.Networking import (
 class FakeSocket:
     """In-memory socket that can return arbitrary short reads."""
 
-    def __init__(self, data=b"", max_chunk=None):
+    def __init__(self, data=b"", max_chunk=None, chunk_sizes=None):
         self.data = bytearray(data)
         self.max_chunk = max_chunk
+        self.chunk_sizes = list(chunk_sizes or [])
         self.requests = []
 
     def recv(self, size):
@@ -25,6 +27,8 @@ class FakeSocket:
         take = min(size, len(self.data))
         if self.max_chunk is not None:
             take = min(take, self.max_chunk)
+        if self.chunk_sizes:
+            take = min(take, self.chunk_sizes.pop(0))
         chunk = bytes(self.data[:take])
         del self.data[:take]
         return chunk
@@ -102,6 +106,20 @@ class NetworkingTests(unittest.TestCase):
         sock = FakeSocket(frame(10101, b"abc")[:-1])
         with self.assertRaises(ConnectionClosed):
             read_packet(sock)
+
+    def test_arbitrary_chunk_boundaries_preserve_packets(self):
+        rng = random.Random(1234)
+        for length in (0, 1, 5, 17, 64):
+            with self.subTest(length=length):
+                payload = bytes(rng.randrange(256) for _ in range(length))
+                chunk_sizes = [rng.randint(1, 9) for _ in range(200)]
+                sock = FakeSocket(
+                    frame(24101, payload, version=2) + frame(10108, b""),
+                    chunk_sizes=chunk_sizes,
+                )
+                self.assertEqual(read_packet(sock), (24101, 2, payload))
+                self.assertEqual(read_packet(sock), (10108, 0, b""))
+                self.assertEqual(bytes(sock.data), b"")
 
 
 if __name__ == "__main__":
