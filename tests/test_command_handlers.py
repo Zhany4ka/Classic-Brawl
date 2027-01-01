@@ -1,6 +1,10 @@
 import unittest
 
 from Database.DatabaseManager import DataBase
+from Logic.Shop import Shop
+from Packets.Commands.Client.LogicPurchaseHeroLvlUpMaterialCommand import (
+    LogicPurchaseHeroLvlUpMaterialCommand,
+)
 from Packets.Commands.Client.LogicSetPlayerNameColorCommand import (
     LogicSetPlayerNameColorCommand,
 )
@@ -127,6 +131,49 @@ class NameColorCommandTests(CommandHandlerTestCase):
         self.assertEqual(player.name_color, 5)
         self.assertEqual(self.reload().name_color, 5)
         self.assertEqual(socket.sent, [])
+
+
+class GoldPurchaseTests(CommandHandlerTestCase):
+    def make_message(self, player, pack_index):
+        socket = RecordingSocket()
+        message = LogicPurchaseHeroLvlUpMaterialCommand(
+            socket, player, command_payload(0, 0, 0, 0, pack_index)
+        )
+        message.decode()
+        return message, socket
+
+    def test_known_pack_adds_gold_and_spends_gems(self):
+        player = self.make_account()
+        player.gold = 100
+        player.gems = 50
+        DataBase.replaceValue(self.holder(player), "gold", 100)
+        DataBase.replaceValue(self.holder(player), "gems", 50)
+
+        message, _socket = self.make_message(player, 0)
+        message.process()
+
+        self.assertEqual(player.gold, 100 + Shop.gold[0]["Amount"])
+        self.assertEqual(player.gems, 50 - Shop.gold[0]["Cost"])
+        loaded = self.reload()
+        self.assertEqual(loaded.gold, player.gold)
+        self.assertEqual(loaded.gems, player.gems)
+
+    def test_unknown_pack_index_changes_nothing(self):
+        player = self.make_account()
+        player.gold = 100
+        player.gems = 50
+        DataBase.replaceValue(self.holder(player), "gold", 100)
+        DataBase.replaceValue(self.holder(player), "gems", 50)
+
+        for pack_index in (len(Shop.gold), -1, 999):
+            with self.subTest(pack_index=pack_index):
+                message, socket = self.make_message(player, pack_index)
+                message.process()
+                self.assertEqual((player.gold, player.gems), (100, 50))
+                self.assertEqual(socket.sent, [])
+
+        loaded = self.reload()
+        self.assertEqual((loaded.gold, loaded.gems), (100, 50))
 
 
 if __name__ == "__main__":

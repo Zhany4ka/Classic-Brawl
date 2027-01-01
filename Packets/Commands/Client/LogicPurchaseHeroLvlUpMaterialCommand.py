@@ -18,6 +18,8 @@ class LogicPurchaseHeroLvlUpMaterialCommand(BSMessageReader):
 
 
     def process(self):
+        if not 0 <= self.gold < len(Shop.gold):
+            return
         cost = Shop.gold[self.gold]['Cost']
         value = Shop.gold[self.gold]['Amount']
 
@@ -28,4 +30,3 @@ class LogicPurchaseHeroLvlUpMaterialCommand(BSMessageReader):
 
         DataBase.replaceValue(self, 'gold', newGold)
         DataBase.replaceValue(self, 'gems', newGems)
-
