@@ -1,10 +1,15 @@
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 from tinydb import TinyDB
 
 from Database.DatabaseManager import DataBase
+from Logic.EventSlots import EventSlots
+from Packets.Messages.Client.Gameroom.TeamCreateMessage import TeamCreateMessage
 from Packets.Messages.Client.Gameroom.TeamLeaveMessage import TeamLeaveMessage
 from Packets.Messages.Server.Gameroom.TeamGameroomDataMessage import TeamGameroomDataMessage
+from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
 
@@ -92,6 +97,67 @@ class TeamGameroomDataTests(GameroomTestCase):
         payload = socket.sent[0]
         self.assertIn(b"Alice", payload)
         self.assertEqual(int.from_bytes(payload[:2], "big"), 24124)
+
+
+def create_payload(map_slot, map_id, room_type=0):
+    writer = Writer(None)
+    writer.writeVint(map_slot)
+    writer.writeVint(map_id)
+    writer.writeVint(room_type)
+    return writer.buffer
+
+
+class TeamCreateTests(GameroomTestCase):
+    def make_message(self, player, map_slot=1, map_id=-64, socket=None):
+        socket = socket or RecordingSocket()
+        message = TeamCreateMessage(socket, player, create_payload(map_slot, map_id))
+        message.decode()
+        return message, socket
+
+    def test_known_slot_uses_the_event_map(self):
+        player = self.make_player(token="test-token-alice", name="Alice")
+        message, socket = self.make_message(player, map_slot=2, map_id=0)
+        message.process()
+
+        self.assertEqual(player.map_id, EventSlots.maps[1]["ID"])
+        self.assertEqual(socket.ids(), [24124])
+
+    def test_random_map_request_is_stored_as_the_default_map(self):
+        player = self.make_player(token="test-token-alice", name="Alice")
+        message, _socket = self.make_message(player, map_slot=3, map_id=-64)
+        message.process()
+
+        self.assertEqual(player.map_id, 7)
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=player.room_id))
+        DataBase.loadGameroom(reader)
+        self.assertEqual(reader.mapID, 7)
+
+    def test_unknown_slot_falls_back_to_the_default_map(self):
+        for slot in (0, -1, 999):
+            with self.subTest(slot=slot):
+                player = self.make_player(token="test-token-alice", name="Alice")
+                message, _socket = self.make_message(player, map_slot=slot, map_id=-64)
+                message.process()
+                self.assertEqual(player.map_id, 7)
+
+    def test_creating_a_second_room_replaces_the_first_one(self):
+        player = self.make_player(token="test-token-alice", name="Alice")
+        DataBase.createAccount(self.holder(player))
+        with mock.patch(
+            "Packets.Messages.Client.Gameroom.TeamCreateMessage.random.randint",
+            side_effect=[111, 222],
+        ):
+            first, _ = self.make_message(player, socket=RecordingSocket())
+            first.process()
+            second, _ = self.make_message(player, socket=RecordingSocket())
+            second.process()
+
+        rooms = TinyDB("Database/Gameroom/gameroom.db").all()
+        self.assertEqual([room["room_id"] for room in rooms], [222])
+        self.assertEqual(player.room_id, 222)
+        reloaded = self.make_player(token="test-token-alice")
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.room_id, 222)
 
 
 if __name__ == "__main__":
