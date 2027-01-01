@@ -39,21 +39,3 @@ class FriendListUpdateMessage(Writer):
         self.writeVint(28000005)
         self.writeVint(43000002)
         self.writeVint(0)
-
-
-        if False:
-            #self.writeInt(25)
-            self.writeVint(9339)
-            self.writeString("192.168.1.98")
-
-            self.writeInt(10)
-
-            self.writeInt(0)
-            self.writeInt(1)
-
-            self.writeInt(0)
-            self.writeInt(self.player.low_id)
-
-            self.writeString("hi-kfP1ub1HxoZFsLLVNmxD0zYxWWMmtpZY_EwE88uw")
-            #self.writeInt(0) # HighID
-            #self.writeInt(323426908) # LowID
