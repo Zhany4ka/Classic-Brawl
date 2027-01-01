@@ -1,4 +1,6 @@
+from Database.DatabaseManager import DataBase
 from Packets.Messages.Server.Alliance.Alliance_Data_Message import AllianceDataMessage
+from Packets.Messages.Server.OutOfSyncMessage import OutOfSyncMessage
 
 from Utils.Reader import BSMessageReader
 
@@ -14,4 +16,7 @@ class AskForAllianceDataMessage(BSMessageReader):
         self.clubLowID = self.read_int()
 
     def process(self):
+        if not DataBase.loadClub(self, self.clubLowID):
+            OutOfSyncMessage(self.client, self.player, 'Club not found').send()
+            return
         AllianceDataMessage(self.client, self.player, self.clubHighID, self.clubLowID).send()

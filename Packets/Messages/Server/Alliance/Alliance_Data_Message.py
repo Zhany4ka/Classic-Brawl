@@ -15,7 +15,8 @@ class AllianceDataMessage(Writer):
         self.clubLowID = clubLowID
 
     def encode(self):
-        DataBase.loadClub(self, self.clubLowID)
+        if not DataBase.loadClub(self, self.clubLowID):
+            return
 
         if self.player.club_low_id != 0:
             self.writeVint(0)

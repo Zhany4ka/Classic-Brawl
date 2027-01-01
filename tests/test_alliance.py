@@ -3,6 +3,9 @@ import unittest
 from tinydb import TinyDB
 
 from Database.DatabaseManager import DataBase
+from Packets.Messages.Client.Alliance.Ask_For_Alliance_Data_Message import (
+    AskForAllianceDataMessage,
+)
 from Packets.Messages.Client.Alliance.Create_Message import Create_Message
 from Packets.Messages.Client.Alliance.Join_Message import Join_Message
 from Packets.Messages.Client.Alliance.Leave_Message import Leave_Message
@@ -39,6 +42,13 @@ def create_club_payload(
 
 
 def join_club_payload(club_id, high_id=0):
+    writer = Writer(None)
+    writer.writeInt(high_id)
+    writer.writeInt(club_id)
+    return writer.buffer
+
+
+def alliance_data_payload(club_id, high_id=0):
     writer = Writer(None)
     writer.writeInt(high_id)
     writer.writeInt(club_id)
@@ -267,6 +277,42 @@ class LeaveClubTests(AllianceTestCase):
         loaded = self.reload()
         self.assertEqual(loaded.club_low_id, 0)
         self.assertEqual(loaded.club_role, 0)
+
+
+class AllianceDataTests(AllianceTestCase):
+    def ask(self, player, club_id):
+        socket = RecordingSocket()
+        message = AskForAllianceDataMessage(
+            socket, player, alliance_data_payload(club_id)
+        )
+        message.decode()
+        message.process()
+        return socket
+
+    def make_visitor(self):
+        player = self.make_player(
+            token="test-token-bob", name="Bob", low_id=222333444
+        )
+        DataBase.createAccount(self.holder(player))
+        return player
+
+    def test_known_club_returns_its_data(self):
+        alice = self.make_account()
+        self.make_club(alice, name="Test Club")
+        bob = self.make_visitor()
+
+        socket = self.ask(bob, alice.club_low_id)
+
+        self.assertEqual(socket.ids(), [24301])
+        self.assertIn(b"Test Club", socket.sent[0])
+        self.assertIn(b"Alice", socket.sent[0])
+
+    def test_unknown_club_gets_an_out_of_sync_response(self):
+        alice = self.make_account()
+        for club_id in (999999999, 0):
+            with self.subTest(club_id=club_id):
+                socket = self.ask(alice, club_id)
+                self.assertEqual(socket.ids(), [24104])
 
 
 if __name__ == "__main__":
