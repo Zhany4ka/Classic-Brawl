@@ -121,6 +121,19 @@ class ReturningPlayerLoginTests(DatabaseTestCase):
         self.assertEqual(len(stored_accounts()), 1)
         self.assertIn(24101, socket.ids())
 
+    def test_saved_do_not_disturb_state_is_confirmed_after_login(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-dnd", name="Alice", low_id=333444555)
+        DataBase.createAccount(self.holder(saved))
+        DataBase.replaceValue(self.holder(saved), "DoNotDistrub", 1)
+
+        player = self.make_player(token="test-token-dnd", name="Guest", low_id=333444555)
+        socket = self.login(player, 333444555, "test-token-dnd")
+
+        self.assertEqual(player.DoNotDistrubMessage, 1)
+        self.assertIn(24111, socket.ids())
+
 
 if __name__ == "__main__":
     unittest.main()

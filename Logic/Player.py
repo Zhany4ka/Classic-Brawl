@@ -84,7 +84,7 @@ class Players:
 	collected_experience = 0
 	profile_icon = 0
 	name_color = 0
-	do_not_distrub = 0
+	DoNotDistrubMessage = 0
 	brawl_boxes = settings['BrawlBoxTokens']
 	big_boxes = settings['BigBoxTokens']
 	star_points = settings['Starpoints']
