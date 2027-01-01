@@ -1,6 +1,5 @@
 from Logic.Player import Players, build_brawlers_unlocked_state
-import json
-from tinydb import TinyDB, Query, database
+from tinydb import TinyDB, Query
 
 class DataBase:
 
@@ -136,7 +135,6 @@ class DataBase:
     def getSpecifiedValue(self, value_name):
         db = TinyDB('Database/Player/data.db')
         query = Query()
-        name_list =[]
 
         self.requested_val = db.search(query.token == str(self.player.token))[0]['info'][value_name]
 
@@ -348,7 +346,7 @@ class DataBase:
                 data['info']['members'].pop(str(PlayerID))
 
                 db.update(data, query.clubID == self.player.club_low_id)
-            except:
+            except (KeyError, ValueError):
                 pass
 
     def GetMemberData(self, Low_id):
