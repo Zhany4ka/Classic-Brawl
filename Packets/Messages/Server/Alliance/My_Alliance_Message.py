@@ -11,8 +11,7 @@ class MyAllianceMessage(Writer):
         self.clubid = LowID
 
     def encode(self):
-        if self.clubid != 0:
-            DataBase.loadClub(self, self.clubid)
+        if self.clubid != 0 and DataBase.loadClub(self, self.clubid):
             self.writeVint(self.clubmembercount)
             self.writeVint(1)
             self.writeVint(25)

@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 
 from tinydb import TinyDB
 
@@ -14,6 +15,7 @@ from Packets.Messages.Client.Alliance.Promote_Alliance_Member_Message import (
     Promote_Alliance_Member_Message,
 )
 from Packets.Messages.Server.Alliance.AllianceStreamMessage import AllianceStreamMessage
+from Packets.Messages.Server.Alliance.My_Alliance_Message import MyAllianceMessage
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
@@ -456,6 +458,14 @@ class ClubStreamTests(AllianceTestCase):
 
         self.assertEqual(socket.ids(), [24311])
         self.assertEqual(len(socket.sent[0]), 7 + 1 + 7)
+
+    def test_my_alliance_for_a_missing_club_sends_empty_counters(self):
+        socket = RecordingSocket()
+        MyAllianceMessage(socket, SimpleNamespace(club_role=0), 999999999).send()
+
+        self.assertEqual(socket.ids(), [24399])
+        payload = socket.sent[0][7:-7]
+        self.assertEqual(payload, b"\x00\x00")
 
 
 if __name__ == "__main__":

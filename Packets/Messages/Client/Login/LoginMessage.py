@@ -48,19 +48,23 @@ class LoginMessage(BSMessageReader):
         if self.player.low_id != 0:
             LoginOkMessage(self.client, self.player).send()
             DataBase.loadAccount(self) # load account
+            if self.player.club_low_id != 0 and not DataBase.loadClub(self, self.player.club_low_id):
+                # The stored club was disbanded; forget it instead of sending
+                # a club screen for a row that no longer exists.
+                self.player.club_low_id = 0
+                self.player.club_role = 0
+                DataBase.replaceValue(self, 'clubID', 0)
+                DataBase.replaceValue(self, 'clubRole', 0)
             OwnHomeDataMessage(self.client, self.player).send()
-            try:
-                MyAllianceMessage(self.client, self.player, self.player.club_low_id).send()
-                AllianceStreamMessage(self.client, self.player, self.player.club_low_id, 0).send()
-                DataBase.GetmsgCount(self, self.player.club_low_id)
-            except:
-                MyAllianceMessage(self.client, self.player, 0).send()
-                AllianceStreamMessage(self.client, self.player, 0, 0).send()
+            MyAllianceMessage(self.client, self.player, self.player.club_low_id).send()
+            AllianceStreamMessage(self.client, self.player, self.player.club_low_id, 0).send()
 
             if self.player.DoNotDistrubMessage == 1:
                 DoNotDistrubOkMessage(self.client, self.player).send()
             if self.player.room_id > 0:
-                TeamGameroomDataMessage(self.client, self.player).send()
+                DataBase.loadGameroom(self)
+                if self.player.room_id > 0:
+                    TeamGameroomDataMessage(self.client, self.player).send()
             
         else:
             self.player.low_id = Helpers.randomID()

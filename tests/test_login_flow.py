@@ -1,5 +1,6 @@
 import string
 import unittest
+from types import SimpleNamespace
 
 from tinydb import TinyDB
 
@@ -133,6 +134,83 @@ class ReturningPlayerLoginTests(DatabaseTestCase):
 
         self.assertEqual(player.DoNotDistrubMessage, 1)
         self.assertIn(24111, socket.ids())
+
+    def test_login_clears_membership_of_a_disbanded_club(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-gone", name="Alice", low_id=444555666)
+        DataBase.createAccount(self.holder(saved))
+        DataBase.replaceValue(self.holder(saved), "clubID", 555)
+        DataBase.replaceValue(self.holder(saved), "clubRole", 2)
+
+        player = self.make_player(token="test-token-gone", name="Guest", low_id=444555666)
+        socket = self.login(player, 444555666, "test-token-gone")
+
+        self.assertEqual(socket.ids(), [20104, 24101, 24399, 24311])
+        self.assertEqual(player.club_low_id, 0)
+        self.assertEqual(player.club_role, 0)
+        reloaded = self.make_player(token="test-token-gone")
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.club_low_id, 0)
+        self.assertEqual(reloaded.club_role, 0)
+
+    def test_login_with_a_live_club_loads_its_data(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-club", name="Alice", low_id=444555666)
+        DataBase.createAccount(self.holder(saved))
+        holder = SimpleNamespace(
+            player=saved,
+            clubName="Test Club",
+            clubdescription="A club for tests",
+            clubbadgeID=1,
+            clubtype=1,
+            clubtrophiesneeded=0,
+            clubfriendlyfamily=0,
+        )
+        DataBase.createClub(holder, 555)
+        DataBase.replaceValue(self.holder(saved), "clubID", 555)
+        DataBase.replaceValue(self.holder(saved), "clubRole", 2)
+
+        player = self.make_player(token="test-token-club", name="Guest", low_id=444555666)
+        socket = self.login(player, 444555666, "test-token-club")
+
+        self.assertEqual(socket.ids(), [20104, 24101, 24399, 24311])
+        self.assertIn(b"Test Club", socket.sent[2])
+
+    def test_login_recovers_a_stale_room_reference(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-room", name="Alice", low_id=444555666)
+        DataBase.createAccount(self.holder(saved))
+        DataBase.replaceValue(self.holder(saved), "roomID", 777)
+
+        player = self.make_player(token="test-token-room", name="Guest", low_id=444555666)
+        socket = self.login(player, 444555666, "test-token-room")
+
+        self.assertEqual(socket.ids(), [20104, 24101, 24399, 24311])
+        self.assertEqual(player.room_id, 0)
+        reloaded = self.make_player(token="test-token-room")
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.room_id, 0)
+
+    def test_login_restores_a_live_room(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-room", name="Alice", low_id=444555666)
+        DataBase.createAccount(self.holder(saved))
+        saved.room_id = 777
+        DataBase.replaceValue(self.holder(saved), "roomID", 777)
+        DataBase.createGameroomDB(self.holder(saved))
+
+        player = self.make_player(token="test-token-room", name="Guest", low_id=444555666)
+        socket = self.login(player, 444555666, "test-token-room")
+
+        self.assertIn(24124, socket.ids())
+        self.assertEqual(player.room_id, 777)
+        reloaded = self.make_player(token="test-token-room")
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.room_id, 777)
 
 
 if __name__ == "__main__":
