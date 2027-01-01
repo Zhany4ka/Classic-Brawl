@@ -114,6 +114,20 @@ class SettingsTests(unittest.TestCase):
             DEFAULT_SETTINGS["Gems"],
         )
 
+    def test_create_config_creates_parent_directories(self):
+        path = create_config(self.tmp / "nested" / "deeper" / "config.json")
+        self.assertTrue(path.exists())
+        self.assertEqual(load_settings(path)["Gems"], DEFAULT_SETTINGS["Gems"])
+
+    def test_validation_reports_non_string_text_fields(self):
+        errors = validate_settings(
+            {**DEFAULT_SETTINGS, "Region": 5, "PatchUrl": None, "UpdateUrl": 1}
+        )
+        joined = "\n".join(errors)
+        self.assertIn("Region", joined)
+        self.assertIn("PatchUrl", joined)
+        self.assertIn("UpdateUrl", joined)
+
     def test_environment_override_is_used(self):
         path = self.tmp / "custom.json"
         path.write_text(json.dumps({"Gems": 42}), encoding="utf-8")
