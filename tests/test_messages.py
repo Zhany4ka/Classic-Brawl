@@ -73,6 +73,30 @@ class SetNameMessageTests(DatabaseTestCase):
         self.assertEqual(player.name, "Guest")
         self.assertEqual(response_id(socket), 20205)
 
+    def test_whitespace_only_name_is_rejected(self):
+        player = self.make_player()
+        player.name = "Guest"
+        message, socket = self.make_message(player, "   ")
+        message.process()
+        self.assertEqual(player.name, "Guest")
+        self.assertEqual(response_id(socket), 20205)
+
+    def test_control_characters_are_rejected(self):
+        player = self.make_player()
+        player.name = "Guest"
+        message, socket = self.make_message(player, "Al\nice")
+        message.process()
+        self.assertEqual(player.name, "Guest")
+        self.assertEqual(response_id(socket), 20205)
+
+    def test_name_with_internal_space_is_accepted(self):
+        player = self.make_player(token="test-token-space", name="Guest")
+        DataBase.createAccount(self.holder(player))
+        message, socket = self.make_message(player, "Al Ice")
+        message.process()
+        self.assertEqual(player.name, "Al Ice")
+        self.assertEqual(response_id(socket), 24111)
+
     def test_minimum_and_maximum_lengths_are_accepted(self):
         for name in ("Al", "x" * 20):
             with self.subTest(length=len(name)):
