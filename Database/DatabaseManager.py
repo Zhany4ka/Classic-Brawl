@@ -64,7 +64,7 @@ class DataBase:
             DataBase.replaceValue(self, 'highesttrophies', self.player.highest_trophies)
 
     def createAccount(self):
-        Players.CreateNewBrawlersList()
+        self.player.BrawlersUnlockedState = Players.CreateNewBrawlersList()
         db = TinyDB('Database/Player/data.db')
 
         data = {

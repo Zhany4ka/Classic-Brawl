@@ -397,3 +397,15 @@ class Players:
 
 	def __init__(self, device):
 		self.device = device
+		# Mutable state must belong to one connected player, not the class.
+		# Class attributes above are only the initial template copied here.
+		self.ClientDict = {}
+		self.BrawlersUnlockedState = dict(Players.BrawlersUnlockedState)
+		self.brawlers_trophies = dict(Players.brawlers_trophies)
+		self.brawlers_skins = dict(Players.brawlers_skins)
+		self.brawlers_spg_unlock = {}
+		self.brawlers_trophies_in_rank = dict(Players.brawlers_trophies_in_rank)
+		self.brawlers_upgradium = dict(Players.brawlers_upgradium)
+		self.Brawler_level = dict(Players.Brawler_level)
+		self.Brawler_starPower = dict(Players.Brawler_starPower)
+		self.Brawler_newTag = dict(Players.Brawler_newTag)
