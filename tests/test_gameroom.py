@@ -5,6 +5,8 @@ from unittest import mock
 from tinydb import TinyDB
 
 from Database.DatabaseManager import DataBase
+from Files.CsvLogic.Cards import Cards
+from Files.CsvLogic.Characters import Characters
 from Logic.EventSlots import EventSlots
 from Packets.Messages.Client.Gameroom.TeamChangeMemberSettingsMessage import (
     TeamChangeMemberSettingsMessage,
@@ -200,6 +202,33 @@ class LobbyUpdateGuardTests(GameroomTestCase):
 
 
 class TeamChangeMemberSettingsTests(GameroomTestCase):
+    def skin_lookup(self, _reader, skin_id):
+        return {1: 1, 29: 0}.get(skin_id)
+
+    def card_lookup(self, _reader, brawler_id, kind):
+        return {
+            (0, 4): 76,
+            (0, 5): 255,
+            (1, 4): 77,
+            (1, 5): 273,
+        }.get((brawler_id, kind))
+
+    def patched(self):
+        from contextlib import ExitStack
+
+        stack = ExitStack()
+        stack.enter_context(
+            mock.patch.object(
+                Characters, "get_brawler_by_skin_id", side_effect=self.skin_lookup
+            )
+        )
+        stack.enter_context(
+            mock.patch.object(
+                Cards, "get_spg_by_brawler_id", side_effect=self.card_lookup
+            )
+        )
+        return stack
+
     def make_message(self, player, socket, *payload_values):
         message = TeamChangeMemberSettingsMessage(
             socket, player, vints(*payload_values)
@@ -212,7 +241,8 @@ class TeamChangeMemberSettingsTests(GameroomTestCase):
         socket = RecordingSocket()
 
         message = self.make_message(player, socket, 16, 29, 1)
-        message.process()
+        with self.patched():
+            message.process()
 
         self.assertEqual(player.brawler_id, 1)
         self.assertEqual(player.starpower, 77)
@@ -233,7 +263,8 @@ class TeamChangeMemberSettingsTests(GameroomTestCase):
                 socket = RecordingSocket()
 
                 message = self.make_message(player, socket, *payload_values)
-                message.process()
+                with self.patched():
+                    message.process()
 
                 self.assertEqual(player.brawler_id, 0)
                 self.assertEqual(player.starpower, 0)
@@ -245,7 +276,8 @@ class TeamChangeMemberSettingsTests(GameroomTestCase):
         socket = RecordingSocket()
 
         message = self.make_message(player, socket, 23, 77)
-        message.process()
+        with self.patched():
+            message.process()
 
         self.assertEqual(player.brawler_id, 0)
         self.assertEqual(player.starpower, 77)
