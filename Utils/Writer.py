@@ -1,8 +1,20 @@
-from tinydb import database
 from Database.DatabaseManager import DataBase
-from Utils.Config import Config
+from Utils.Settings import load_settings
 
-packet_settings = Config.GetValue()
+
+_packet_settings = None
+
+
+def _packet_settings_cached():
+    """Load logging settings on first use so importing Writer never needs config.json."""
+    global _packet_settings
+    if _packet_settings is None:
+        _packet_settings = load_settings()
+    return _packet_settings
+
+
+def _should_log_packets():
+    return bool(_packet_settings_cached().get("ShowPacketsInLog"))
 
 class Writer:
     def __init__(self, client, endian: str = 'big'):
@@ -47,7 +59,7 @@ class Writer:
             self.writeInt16(0)
         self.buffer += packet + b'\xff\xff\x00\x00\x00\x00\x00'
         self.client.send(self.buffer)
-        if packet_settings["ShowPacketsInLog"] == True:
+        if _should_log_packets():
             print(self.id, self.__class__.__name__)
 
     def sendToAll(self):
@@ -67,7 +79,7 @@ class Writer:
                     if self.ClubID == self.player.ClubID:
                         self.player.ClientDict["Clients"][str(client_id)]["SocketInfo"].send(self.buffer)
                 break
-            if packet_settings["ShowPacketsInLog"] == True:
+            if _should_log_packets():
                 print(self.id, self.__class__.__name__)
 
     def sendToOthers(self):
@@ -87,7 +99,7 @@ class Writer:
                     if client_id != self.player.LowID and self.ClubID == self.player.ClubID:
                         self.player.ClientDict["Clients"][str(client_id)]["SocketInfo"].send(self.buffer)
                 break
-            if packet_settings["ShowPacketsInLog"] == True:
+            if _should_log_packets():
                 print(self.id, self.__class__.__name__)
 
     def sendWithLowID(self, low_id):
@@ -107,7 +119,7 @@ class Writer:
         except:
             pass
 
-        if packet_settings["ShowPacketsInLog"] == True:
+        if _should_log_packets():
             print(self.id, self.__class__.__name__)
 
         
