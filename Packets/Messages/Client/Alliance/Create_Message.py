@@ -42,6 +42,12 @@ class Create_Message(BSMessageReader):
         self.clubfriendlyfamily = self.read_Vint()      # Family friendly
 
     def process(self):
+        if self.player.club_low_id != 0:
+            return
+        if not isinstance(self.clubName, str) or not self.clubName.strip():
+            return
+        self.clubName = self.clubName.strip()
+
         DataBase.replaceValue(self, 'clubID', self.clubLowID)
         self.player.club_low_id = self.clubLowID
         DataBase.replaceValue(self, 'clubRole', 2)
