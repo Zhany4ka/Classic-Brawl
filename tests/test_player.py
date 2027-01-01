@@ -51,6 +51,16 @@ class PlayerStateTests(unittest.TestCase):
         state = build_brawlers_unlocked_state("SpecifiedOnly", {"shelly": 1, "colt": 0}, [0, 1])
         self.assertEqual(state, {"0": 1, "1": 0})
 
+    def test_specified_mode_skips_index_29_to_match_the_game_id_layout(self):
+        names = {f"brawler{i}": 1 for i in range(32)}
+        state = build_brawlers_unlocked_state("SpecifiedOnly", names, [])
+        self.assertIn("28", state)
+        self.assertNotIn("29", state)
+        self.assertIn("30", state)
+        self.assertIn("32", state)
+        self.assertNotIn("33", state)
+        self.assertEqual(len(state), 32)
+
     def test_off_mode_starts_with_an_empty_map(self):
         self.assertEqual(build_brawlers_unlocked_state("Off", {"shelly": 1}, [0, 1]), {})
 
