@@ -350,30 +350,29 @@ class DataBase:
                 pass
 
     def GetMemberData(self, Low_id):
-        db = TinyDB('Database/Player/data.db')
-        query = Query()
+        # Fall back to a bot profile when the member has no stored account.
+        self.lowplrid = 1
+        self.plrrole = 2
+        self.plrtrophies = 0
+        self.plrname = "Bot"
+        self.plricon = 1
+        self.plrnamecolor = 2
+        self.plrexperience = 0
         try:
-            self.players = DataBase.getAllPlayers(self)
-            for i in range(len(self.players)):
-                if self.players[i]['lowID'] == int(Low_id):
-                    self.lowplrid = self.players[i]['lowID']
-                    self.plrrole = self.players[i]["clubRole"]
-                    self.plrtrophies = self.players[i]["trophies"]
-                    self.plrname = self.players[i]["name"]
-                    self.plricon = self.players[i]["profileIcon"]
-                    self.plrnamecolor = self.players[i]["namecolor"]
-                    self.plrexperience = self.players[i]["playerExp"]
-                    break
-
-
-        except Exception as e:
-            self.lowplrid = 1
-            self.plrrole = 2
-            self.plrtrophies = 0
-            self.plrname = "Bot"
-            self.plricon = 1
-            self.plrnamecolor = 2
-            self.plrexperience = 0
+            wanted_id = int(Low_id)
+        except (TypeError, ValueError):
+            return
+        self.players = DataBase.getAllPlayers(self)
+        for profile in self.players:
+            if profile['lowID'] == wanted_id:
+                self.lowplrid = profile['lowID']
+                self.plrrole = profile["clubRole"]
+                self.plrtrophies = profile["trophies"]
+                self.plrname = profile["name"]
+                self.plricon = profile["profileIcon"]
+                self.plrnamecolor = profile["namecolor"]
+                self.plrexperience = profile["playerExp"]
+                break
 
     def replaceClubValue(self, target, inf1, inf2, inf3, inf4, inf5):
         db = TinyDB('Database/Club/club.db')

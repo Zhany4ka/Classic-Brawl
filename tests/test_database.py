@@ -241,6 +241,64 @@ class ClubPersistenceTests(DatabaseTestCase):
         self.assertEqual(loaded.clubtrophiesneeded, 500)
         self.assertEqual(loaded.clubfriendlyfamily, 1)
 
+    def _add_club(self, club_id, club_type, extra_members=0):
+        holder = self.club_holder(clubtype=club_type)
+        holder.player.club_low_id = club_id
+        DataBase.createClub(holder, club_id)
+        for index in range(extra_members):
+            DataBase.AddMember(holder, club_id, 900 + index, f"Bot{index}", 1)
+        return holder
+
+    def test_count_club_filters_by_members_and_type(self):
+        self._add_club(100, 0)
+        self._add_club(200, 2, extra_members=1)
+        self._add_club(300, 3)
+
+        reader = SimpleNamespace()
+        DataBase.CountClub(reader, 1, 100, 2, 30)
+        self.assertEqual(set(reader.club_list), {100, 200})
+        self.assertEqual(reader.AllianceCount, 2)
+
+        DataBase.CountClub(reader, 2, 100, 2, 30)
+        self.assertEqual(reader.club_list, [200])
+
+        DataBase.CountClub(reader, 1, 100, 2, 1)
+        self.assertEqual(len(reader.club_list), 1)
+        self.assertEqual(reader.AllianceCount, 1)
+
+    def test_get_member_data_reads_account_fields(self):
+        player = self.make_player()
+        DataBase.createAccount(self.holder(player))
+        for field, value in (
+            ("clubRole", 2),
+            ("trophies", 15),
+            ("profileIcon", 3),
+            ("namecolor", 5),
+            ("playerExp", 42),
+        ):
+            DataBase.replaceValue(self.holder(player), field, value)
+
+        reader = SimpleNamespace()
+        DataBase.GetMemberData(reader, "123456789")
+        self.assertEqual(reader.lowplrid, 123456789)
+        self.assertEqual(reader.plrname, "Alice")
+        self.assertEqual(reader.plrrole, 2)
+        self.assertEqual(reader.plrtrophies, 15)
+        self.assertEqual(reader.plricon, 3)
+        self.assertEqual(reader.plrnamecolor, 5)
+        self.assertEqual(reader.plrexperience, 42)
+
+    def test_get_member_data_falls_back_to_bot_for_unknown_member(self):
+        DataBase.createAccount(self.holder(self.make_player()))
+        for low_id in ("999", "not-a-number"):
+            with self.subTest(low_id=low_id):
+                reader = SimpleNamespace()
+                DataBase.GetMemberData(reader, low_id)
+                self.assertEqual(reader.plrname, "Bot")
+                self.assertEqual(reader.lowplrid, 1)
+                self.assertEqual(reader.plrrole, 2)
+                self.assertEqual(reader.plrtrophies, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
