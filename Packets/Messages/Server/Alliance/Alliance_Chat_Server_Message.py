@@ -12,7 +12,8 @@ class AllianceChatServerMessage(Writer):
         self.player = player
 
     def encode(self):
-        DataBase.GetmsgCount(self, self.player.club_low_id)
+        if DataBase.GetmsgCount(self, self.player.club_low_id) == 0:
+            return
         db = TinyDB('Database/Club/chat.db')
         query = Query()
         data = db.search(query.clubID == self.player.club_low_id)
