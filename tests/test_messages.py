@@ -2,6 +2,7 @@ import unittest
 
 from Database.DatabaseManager import DataBase
 from Logic.Player import Players
+from Packets.Messages.Client.Login.LoginMessage import LoginMessage
 from Packets.Messages.Client.Login.ClientHelloMessage import ClientHelloMessage
 from Packets.Messages.Client.SetNameMessage import SetNameMessage
 from Utils.Writer import Writer
@@ -122,6 +123,60 @@ class ClientHelloTests(unittest.TestCase):
         message.process()
 
         self.assertEqual(player.err_code, 8)
+        self.assertEqual(len(socket.sent), 1)
+        self.assertEqual(response_id(socket), 20103)
+
+
+def login_payload(major=26, fingerprint="test-sha", low_id=123, token="test-token"):
+    writer = Writer(None)
+    writer.writeInt(0)  # high id
+    writer.writeInt(low_id)
+    writer.writeString(token)
+    writer.writeInt(major)
+    writer.writeInt(0)  # minor
+    writer.writeInt(0)  # build
+    writer.writeString(fingerprint)
+    writer.writeInt(0)  # unknown
+    return writer.buffer
+
+
+class LoginFailureTests(unittest.TestCase):
+    def make_player(self):
+        from Logic.Device import Device
+
+        player = Players(Device(None))
+        player.low_id = 123456789
+        player.token = "test-token"
+        player.patch_sha = "expected-sha"
+        return player
+
+    def test_outdated_major_version_stops_after_login_failed(self):
+        player = self.make_player()
+        socket = FakeSocket()
+        message = LoginMessage(socket, player, login_payload(major=25))
+        message.decode()
+        message.process()
+        self.assertEqual(len(socket.sent), 1)
+        self.assertEqual(response_id(socket), 20103)
+        self.assertEqual(player.err_code, 8)
+
+    def test_maintenance_stops_after_login_failed(self):
+        player = self.make_player()
+        player.maintenance = True
+        socket = FakeSocket()
+        message = LoginMessage(socket, player, login_payload())
+        message.decode()
+        message.process()
+        self.assertEqual(len(socket.sent), 1)
+        self.assertEqual(response_id(socket), 20103)
+
+    def test_patch_mismatch_stops_after_login_failed(self):
+        player = self.make_player()
+        player.patch = True
+        socket = FakeSocket()
+        message = LoginMessage(socket, player, login_payload(fingerprint="other-sha"))
+        message.decode()
+        message.process()
         self.assertEqual(len(socket.sent), 1)
         self.assertEqual(response_id(socket), 20103)
 

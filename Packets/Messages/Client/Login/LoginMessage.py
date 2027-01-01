@@ -35,14 +35,17 @@ class LoginMessage(BSMessageReader):
         if self.major != 26:
             self.player.err_code = 8
             LoginFailedMessage(self.client, self.player, "Your client is outdated, click below to download the new version!").send()
+            return
 
         if self.player.maintenance:
             LoginFailedMessage(self.client, self.player, "").send()
+            return
 
         if self.fingerprint_sha != self.player.patch_sha and self.player.patch:
             LoginFailedMessage(self.client, self.player, "").send()
+            return
 
-        elif self.player.low_id != 0:
+        if self.player.low_id != 0:
             LoginOkMessage(self.client, self.player).send()
             DataBase.loadAccount(self) # load account
             OwnHomeDataMessage(self.client, self.player).send()
