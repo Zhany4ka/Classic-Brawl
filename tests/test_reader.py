@@ -35,6 +35,15 @@ class ReaderTests(unittest.TestCase):
         with self.assertRaises(EOFError):
             reader.read_string()
 
+    def test_empty_string_decodes_to_empty_string(self):
+        reader = BSMessageReader(b"\x00\x00\x00\x00")
+        self.assertEqual(reader.read_string(), "")
+
+    def test_invalid_utf8_string_raises_unicode_error(self):
+        reader = BSMessageReader(b"\x00\x00\x00\x02\xff\xfe")
+        with self.assertRaises(UnicodeDecodeError):
+            reader.read_string()
+
     def test_varint_round_trips_signed_values(self):
         from Utils.Writer import Writer
 
