@@ -1,0 +1,2 @@
+# Runtime dependency of the server (player, club and chat storage).
+tinydb>=4.8,<5
