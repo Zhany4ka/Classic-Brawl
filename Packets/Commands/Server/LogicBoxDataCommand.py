@@ -117,7 +117,8 @@ class LogicBoxDataCommand(Writer):
             # Brawler end
 
         else:
-            DataBase.replaceValue(self, 'gold', self.player.gold + box_content["Gold"])
+            self.player.gold += box_content["Gold"]
+            DataBase.replaceValue(self, 'gold', self.player.gold)
             # Gold start
             self.writeVint(box_content["Gold"]) # Reward amount
             self.writeVint(0) # SCID

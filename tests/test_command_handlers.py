@@ -383,6 +383,21 @@ class BoxPurchaseTests(CommandHandlerTestCase):
         self.assertEqual(socket.ids(), [24111])
         self.assertEqual(self.reload().gems, 480)
 
+    def test_gold_rewards_accumulate_between_boxes(self):
+        player = self.make_rich_account()
+
+        for _ in range(2):
+            socket = RecordingSocket()
+            message = LogicPurchaseBoxCommand2(
+                socket, player, command_payload(0, 0, 0, 0, 5)
+            )
+            message.decode()
+            with self.deterministic_reward():
+                message.process()
+
+        self.assertEqual(player.gold, 120)
+        self.assertEqual(self.reload().gold, 120)
+
 
 if __name__ == "__main__":
     unittest.main()
