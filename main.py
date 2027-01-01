@@ -1,15 +1,18 @@
-import logging
-import socket
-import time
+import argparse
 import os
-from threading import *
+import socket
+from threading import Lock, Thread
 
 from Logic.Device import Device
 from Logic.Player import Players
 from Packets.LogicMessageFactory import packets
 from Utils.Config import Config
+from Utils.Networking import ConnectionClosed, PacketTooLarge, read_packet
 
-#logging.basicConfig(filename="errors.log", level=logging.INFO, filemode="w")
+DEFAULT_HOST = '0.0.0.0'
+DEFAULT_PORT = 9339
+IDLE_TIMEOUT_SECONDS = 10
+MAX_PACKET_SIZE = 1 << 20
 
 
 def _(*args):
@@ -19,90 +22,124 @@ def _(*args):
 	print()
 
 
+def build_parser():
+	parser = argparse.ArgumentParser(description='Classic-Brawl game server')
+	parser.add_argument(
+		'--host',
+		default=os.environ.get('CLASSIC_BRAWL_HOST', DEFAULT_HOST),
+		help='address to listen on (default: %(default)s)',
+	)
+	parser.add_argument(
+		'--port',
+		type=int,
+		default=int(os.environ.get('CLASSIC_BRAWL_PORT', DEFAULT_PORT)),
+		help='port to listen on (default: %(default)s)',
+	)
+	return parser
+
+
 class Server:
 	Clients = {"ClientCounts": 0, "Clients": {}}
 	ThreadCount = 0
+	_thread_lock = Lock()
 
 	def __init__(self, ip: str, port: int):
+		if not 0 < port <= 65535:
+			raise ValueError(f'Port must be between 1 and 65535, got {port}')
 		self.server = socket.socket()
 		self.port = port
 		self.ip = ip
+		self._running = False
 
 	def start(self):
 		if not os.path.exists('./config.json'):
 			print("Creating config.json...")
 			Config.create_config()
 
-
-
+		self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 		self.server.bind((self.ip, self.port))
+		self.server.listen()
+		self._running = True
 		_(f'Server started! Ip: {self.ip}, Port: {self.port}')
-		while True:
-			self.server.listen()
-			client, address = self.server.accept()
-			_(f'New connection! Ip: {address[0]}')
-			ClientThread(client, address).start()
-			Server.ThreadCount += 1
+		try:
+			while self._running:
+				client, address = self.server.accept()
+				_(f'New connection! Ip: {address[0]}')
+				ClientThread(client, address).start()
+				with Server._thread_lock:
+					Server.ThreadCount += 1
+		except KeyboardInterrupt:
+			_('Shutting down...')
+		except OSError as error:
+			if self._running:
+				raise
+			_(f'Server socket closed: {error}')
+		finally:
+			self.close()
+
+	def close(self):
+		self._running = False
+		try:
+			self.server.close()
+		except OSError:
+			pass
 
 
 class ClientThread(Thread):
-	def __init__(self, client, address):
-		super().__init__()
+	def __init__(self, client, address, idle_timeout=IDLE_TIMEOUT_SECONDS):
+		super().__init__(daemon=True)
 		self.client = client
 		self.address = address
+		self.idle_timeout = idle_timeout
 		self.device = Device(self.client)
 		self.player = Players(self.device)
 
-	def recvall(self, length: int):
-		data = b''
-		while len(data) < length:
-			s = self.client.recv(length)
-			if not s:
-				print("Receive Error!")
-				break
-			data += s
-		return data
-
 	def run(self):
-		last_packet = time.time()
+		client_ip = self.address[0]
 		try:
+			self.client.settimeout(self.idle_timeout)
 			while True:
-				header = self.client.recv(7)
-				if len(header) > 0:
-					last_packet = time.time()
-					packet_id = int.from_bytes(header[:2], 'big')
-					length = int.from_bytes(header[2:5], 'big')
-					data = self.recvall(length)
+				packet_id, _version, data = read_packet(self.client, MAX_PACKET_SIZE)
+				_(f'Received packet! Id: {packet_id}')
+				if packet_id not in packets:
+					_(f'Packet not handled! Id: {packet_id}')
+					continue
 
-					if packet_id in packets:
-						_(f'Received packet! Id: {packet_id}')
-						message = packets[packet_id](self.client, self.player, data)
-						message.decode()
-						message.process()
+				message = packets[packet_id](self.client, self.player, data)
+				message.decode()
+				message.process()
 
-						if packet_id == 10101:
-							Server.Clients["Clients"][str(self.player.low_id)] = {"SocketInfo": self.client}
-							Server.Clients["ClientCounts"] = Server.ThreadCount
-							self.player.ClientDict = Server.Clients
-
-					else:
-						_(f'Packet not handled! Id: {packet_id}')
-
-				if time.time() - last_packet > 10:
-					print(f"[INFO] Ip: {self.address[0]} disconnected!")
-					self.client.close()
-					break
-		except ConnectionAbortedError:
-			print(f"[INFO] Ip: {self.address[0]} disconnected!")
-			self.client.close()
-		except ConnectionResetError:
-			print(f"[INFO] Ip: {self.address[0]} disconnected!")
-			self.client.close()
+				if packet_id == 10101:
+					Server.Clients["Clients"][str(self.player.low_id)] = {"SocketInfo": self.client}
+					Server.Clients["ClientCounts"] = Server.ThreadCount
+					self.player.ClientDict = Server.Clients
+		except PacketTooLarge as error:
+			_(f'Closing client {client_ip}: {error}')
+		except ConnectionClosed as error:
+			_(f'Client {client_ip} disconnected: {error}')
 		except TimeoutError:
-			print(f"[INFO] Ip: {self.address[0]} disconnected!")
-			self.client.close()
+			_(f'Client {client_ip} timed out after {self.idle_timeout} seconds of inactivity')
+		except OSError as error:
+			_(f'Client {client_ip} disconnected: {error}')
+		except Exception as error:
+			_(f'Error while handling client {client_ip}: {error!r}')
+		finally:
+			try:
+				self.client.close()
+			except OSError:
+				pass
+
+
+def main(argv=None):
+	args = build_parser().parse_args(argv)
+	try:
+		server = Server(args.host, args.port)
+	except ValueError as error:
+		print(f'[ERROR] {error}')
+		return 2
+	server.start()
+	return 0
 
 
 if __name__ == '__main__':
-	server = Server('0.0.0.0', 9339)
-	server.start()
+	raise SystemExit(main())
