@@ -228,51 +228,67 @@ class DataBase:
                     self.playersdata[Players]["starpower"] = info["starpower"]
                     self.playersdata[Players]["gadget"] = info["gadget"]
         else:
+            self.player.room_id = 0
             playerdb = TinyDB('Database/Player/data.db')
             query = Query()
             data = playerdb.search(query.token == str(self.player.token))
-            user_data = data[0]
-            user_data["info"]["roomID"] = 0
-            self.player.room_id = 0
-            playerdb.update(user_data, query.token == str(self.player.token))
+            if data and isinstance(data[0].get("info"), dict):
+                user_data = data[0]
+                user_data["info"]["roomID"] = 0
+                playerdb.update(user_data, query.token == str(self.player.token))
 
     def replaceGameroomValue(self, value_name, new_value, type):
         db = TinyDB('Database/Gameroom/gameroom.db')
         query = Query()
-        valueToRemove = Query()
         data = db.search(query.room_id == self.player.room_id)
+        if not data:
+            return False
         gameroom_data = data[0]
+        info = gameroom_data.get("info")
+        if not isinstance(info, dict):
+            return False
 
-        if type == "room":
-            gameroom_data["info"][str(value_name)] = new_value
+        if type in ("room", "player"):
+            info[str(value_name)] = new_value
             db.update(gameroom_data, query.room_id == self.player.room_id)
-        elif type == "player":
-            gameroom_data["info"][str(value_name)] = new_value
-            db.update(gameroom_data, query.room_id == self.player.room_id)
-        elif type == "removePlayer":
-            if gameroom_data["info"][str(new_value)]["host"] == 1:
+            return True
+
+        if type == "removePlayer":
+            member = info.get(str(new_value))
+            if not isinstance(member, dict):
+                return False
+            if member.get("host") == 1 or info.get("PlayerCount", 1) <= 1:
                 db.remove(query.room_id == self.player.room_id)
             else:
-                db.remove(query.room_id.any(valueToRemove == str(new_value)))
-        else:
-            db.remove(query.room_id == self.player.room_id)
+                info.pop(str(new_value), None)
+                info["PlayerCount"] = max(1, info.get("PlayerCount", 2) - 1)
+                db.update(gameroom_data, query.room_id == self.player.room_id)
+            return True
+
+        db.remove(query.room_id == self.player.room_id)
+        return True
     
     def UpdateGameroomPlayerInfo(self, low_id):
         db = TinyDB('Database/Gameroom/gameroom.db')
         query = Query()
-        player = Query()
         data = db.search(query.room_id == self.player.room_id)
+        if not data or not isinstance(data[0].get("info"), dict):
+            return False
         gameroom_data = data[0]
+        member = gameroom_data["info"].get(str(low_id))
+        if not isinstance(member, dict):
+            return False
 
-        gameroom_data["info"][str(low_id)]["Team"] = self.player.team
-        gameroom_data["info"][str(low_id)]["Ready"] = self.player.isReady
-        gameroom_data["info"][str(low_id)]["brawlerID"] = self.player.brawler_id
-        gameroom_data["info"][str(low_id)]["starpower"] = self.player.starpower
-        gameroom_data["info"][str(low_id)]["gadget"] = self.player.gadget
-        gameroom_data["info"][str(low_id)]["profileIcon"] = self.player.profile_icon
-        gameroom_data["info"][str(low_id)]["namecolor"] = self.player.name_color
+        member["Team"] = self.player.team
+        member["Ready"] = self.player.isReady
+        member["brawlerID"] = self.player.brawler_id
+        member["starpower"] = self.player.starpower
+        member["gadget"] = self.player.gadget
+        member["profileIcon"] = self.player.profile_icon
+        member["namecolor"] = self.player.name_color
 
         db.update(gameroom_data, query.room_id == self.player.room_id)
+        return True
 
 
     def createClub(self, clubid):

@@ -258,6 +258,95 @@ class GameroomPersistenceTests(DatabaseTestCase):
         self.assertEqual(saved["brawlerID"], 5)
         self.assertEqual(saved["profileIcon"], 3)
 
+    def add_guest(self, guest_id=222, guest_name="Bob"):
+        from tinydb import TinyDB
+
+        db = TinyDB("Database/Gameroom/gameroom.db")
+        row = db.all()[0]
+        row["info"]["PlayerCount"] = 2
+        row["info"][str(guest_id)] = {
+            "host": 0,
+            "lowID": guest_id,
+            "name": guest_name,
+            "Team": 1,
+            "Ready": 0,
+            "brawlerID": 0,
+            "starpower": 0,
+            "gadget": 0,
+            "profileIcon": 0,
+            "namecolor": 0,
+        }
+        db.update({"info": row["info"]}, doc_ids=[row.doc_id])
+
+    def test_removing_a_guest_keeps_the_room_and_the_host(self):
+        host = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(host))
+        self.add_guest()
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        self.assertTrue(DataBase.replaceGameroomValue(reader, "777", 222, "removePlayer"))
+
+        DataBase.loadGameroom(reader)
+        self.assertEqual(list(reader.playersdata), ["123456789"])
+        self.assertEqual(reader.mapID, 7)
+        self.assertEqual(reader.playerCount, 1)
+
+    def test_removing_the_host_removes_the_room(self):
+        host = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(host))
+        self.add_guest()
+
+        reader = SimpleNamespace(
+            player=SimpleNamespace(room_id=777, token="test-token-alice")
+        )
+        self.assertTrue(
+            DataBase.replaceGameroomValue(reader, "777", 123456789, "removePlayer")
+        )
+
+        from tinydb import TinyDB
+
+        self.assertEqual(TinyDB("Database/Gameroom/gameroom.db").all(), [])
+        DataBase.loadGameroom(reader)
+        self.assertEqual(reader.playersdata, {})
+        self.assertEqual(reader.player.room_id, 0)
+
+    def test_removing_an_unknown_member_leaves_the_room_alone(self):
+        host = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(host))
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        self.assertFalse(DataBase.replaceGameroomValue(reader, "777", 999, "removePlayer"))
+
+        DataBase.loadGameroom(reader)
+        self.assertIn("123456789", reader.playersdata)
+
+    def test_updates_for_missing_rooms_are_ignored(self):
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=999))
+        self.assertFalse(DataBase.replaceGameroomValue(reader, "mapID", 9, "room"))
+
+        player = self.make_room_player(room_id=999)
+        self.assertFalse(DataBase.UpdateGameroomPlayerInfo(self.holder(player), player.low_id))
+
+        from tinydb import TinyDB
+
+        self.assertEqual(TinyDB("Database/Gameroom/gameroom.db").all(), [])
+
+    def test_update_member_info_ignores_unknown_members(self):
+        host = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(host))
+
+        self.assertFalse(DataBase.UpdateGameroomPlayerInfo(self.holder(host), 999))
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        DataBase.loadGameroom(reader)
+        self.assertEqual(list(reader.playersdata), ["123456789"])
+
+    def test_missing_gameroom_with_no_stored_account_is_ignored(self):
+        player = self.make_room_player(room_id=999)
+        player.token = "unknown-token"
+        DataBase.loadGameroom(self.holder(player))
+        self.assertEqual(player.room_id, 0)
+
 
 class ClubPersistenceTests(DatabaseTestCase):
     CLUB_ID = 555
