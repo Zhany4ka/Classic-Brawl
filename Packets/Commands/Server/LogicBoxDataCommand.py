@@ -8,6 +8,18 @@ from Utils.Writer import Writer
 import random
 
 
+# box_id selected by the client -> (box skin id, index in Boxes.boxes)
+BOX_VARIANTS = {
+    1: (12, 2),  # Shop Big Box (legacy id)
+    2: (12, 2),  # Shop Big Box
+    3: (11, 3),  # Shop Mega Box
+    4: (12, 1),  # Big Box
+    5: (10, 0),  # Brawl Box
+    6: (10, 0),  # Trophy Road Brawl Box
+}
+DEFAULT_BOX_VARIANT = (10, 0)
+
+
 class LogicBoxDataCommand(Writer):
 
     def __init__(self, client, player):
@@ -27,26 +39,11 @@ class LogicBoxDataCommand(Writer):
             elif self.player.BrawlersUnlockedState[brawlers_id] == 1 and self.player.Brawler_level[brawlers_id] != 8:
                 unlocked_brawlers.append(int(brawlers_id))
 
-        self.box_index = 0
-        def get_id(id):
-            if id == 5:  # Brawl Box         
-                return 10
-            elif id == 4:  # Big Box
-                self.box_index = 1
-                return 12
-            elif id == 3:  # Shop Mega Box
-                self.box_index = 3
-                DataBase.replaceValue(self, 'gems', self.player.gems - 80)
-                return 11
-            elif id == 1:  # Shop Big Box
-                self.box_index = 2
-                DataBase.replaceValue(self, 'gems', self.player.gems - 30)
-                return 12
-            elif id == 6:  # Trophy Road Brawl Box
-                DataBase.replaceValue(self, 'leagueReward', self.player.trophyroad + 1)
-                return 10
-
-        self.box_skin_id = get_id(self.player.box_id)
+        # The purchase handlers charge for the box; the encoder only rolls the
+        # reward, so opening an offer box cannot spend the price a second time.
+        self.box_skin_id, self.box_index = BOX_VARIANTS.get(
+            self.player.box_id, DEFAULT_BOX_VARIANT
+        )
         box_content = {"RewardType": "", "RewardCount": 1, "Gold": randint(self.BoxData[self.box_index]["Coins"][0], self.BoxData[self.box_index]["Coins"][1])}
         reward = choices(reward_list, weights=[0.5, 0.18, 0.15, 0.09, 0.05], k=1)
 

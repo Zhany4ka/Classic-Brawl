@@ -1,5 +1,5 @@
 from Database.DatabaseManager import DataBase
-from Packets.Commands.Server.LogicBoxDataCommand import LogicBoxDataCommand
+from Packets.Commands.Client.LogicPurchaseBoxCommand2 import LogicPurchaseBoxCommand2
 
 from Utils.Reader import BSMessageReader
 
@@ -18,4 +18,5 @@ class LogicPurchaseBoxCommand(BSMessageReader):
 
 
     def process(self):
-        LogicBoxDataCommand(self.client, self.player).send()
+        # Both box-purchase commands share the same payload and price table.
+        LogicPurchaseBoxCommand2.process(self)
