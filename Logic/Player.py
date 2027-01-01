@@ -5,6 +5,28 @@ from Files.CsvLogic.Characters import Characters
 from Files.CsvLogic.Skins import Skins
 from Files.CsvLogic.Cards import Cards
 
+
+def build_brawlers_unlocked_state(unlock_type, brawlers_dict, brawler_ids):
+	"""Build the initial brawler unlock map for a configured unlock mode."""
+	unlocked_state = {}
+	if unlock_type == "All":
+		for brawler_id in brawler_ids:
+			unlocked_state[str(brawler_id)] = 1
+	elif unlock_type == "SpecifiedOnly":
+		index = 0
+		for brawler_name in brawlers_dict:
+			unlocked_state[str(index)] = brawlers_dict[brawler_name]
+			if index == 28:
+				index += 2
+			else:
+				index += 1
+	elif unlock_type == "StarterOnly":
+		starter = [0, 1, 2, 3, 7, 8, 9, 14, 22, 27, 30]
+		for brawler_id in brawler_ids:
+			unlocked_state[str(brawler_id)] = 1 if brawler_id in starter else 0
+	return unlocked_state
+
+
 class Players:
 	settings = load_settings()
 
@@ -34,27 +56,7 @@ class Players:
 	# General player (Brawler, Currency, etc..)
 	UnlockType = settings['UnlockedBrawlersOption']
 	BrawlersDict = json.loads(json.dumps(settings['UnlockedBrawler'][0]))
-	BrawlersUnlockedState = {}
-
-	if UnlockType == "All":
-		for i in brawlers_id:
-			BrawlersUnlockedState[str(i)] = 1
-	elif UnlockType == "SpecifiedOnly":
-		index = 0
-		for brawlers_name in BrawlersDict:
-			BrawlersUnlockedState[str(index)] = BrawlersDict[brawlers_name]
-			if index == 28:
-				index += 2
-			else:
-				index += 1
-
-	elif UnlockType == "StarterOnly":
-		starter = [0, 1, 2, 3, 7, 8, 9, 14, 22, 27, 30]
-		for i in brawlers_id:
-			if i in starter:
-				BrawlersUnlockedState[str(i)] = 1
-			else:
-				BrawlersUnlockedState[str(i)] = 0
+	BrawlersUnlockedState = build_brawlers_unlocked_state(UnlockType, BrawlersDict, brawlers_id)
 
 
 	brawler_power_level = settings['BrawlerPowerLevel']

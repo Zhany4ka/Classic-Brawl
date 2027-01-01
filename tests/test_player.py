@@ -1,7 +1,7 @@
 import unittest
 
 from Logic.Device import Device
-from Logic.Player import Players
+from Logic.Player import Players, build_brawlers_unlocked_state
 from Utils.Settings import DEFAULT_SETTINGS
 
 
@@ -38,6 +38,21 @@ class PlayerStateTests(unittest.TestCase):
         state = Players.CreateNewBrawlersList()
         self.assertEqual(state.get("0"), 1)
         self.assertTrue(all(value == 0 for key, value in state.items() if key != "0"))
+
+    def test_all_mode_unlocks_every_known_brawler(self):
+        state = build_brawlers_unlocked_state("All", {"shelly": 1}, [0, 1, 2])
+        self.assertEqual(state, {"0": 1, "1": 1, "2": 1})
+
+    def test_starter_mode_only_unlocks_starter_ids(self):
+        state = build_brawlers_unlocked_state("StarterOnly", {"shelly": 1}, [0, 1, 4, 7])
+        self.assertEqual(state, {"0": 1, "1": 1, "4": 0, "7": 1})
+
+    def test_specified_mode_uses_the_name_map(self):
+        state = build_brawlers_unlocked_state("SpecifiedOnly", {"shelly": 1, "colt": 0}, [0, 1])
+        self.assertEqual(state, {"0": 1, "1": 0})
+
+    def test_off_mode_starts_with_an_empty_map(self):
+        self.assertEqual(build_brawlers_unlocked_state("Off", {"shelly": 1}, [0, 1]), {})
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-from Logic.Player import Players
+from Logic.Player import Players, build_brawlers_unlocked_state
 import json
 from tinydb import TinyDB, Query, database
 
@@ -64,7 +64,12 @@ class DataBase:
             DataBase.replaceValue(self, 'highesttrophies', self.player.highest_trophies)
 
     def createAccount(self):
-        self.player.BrawlersUnlockedState = Players.CreateNewBrawlersList()
+        if self.player.UnlockType == "Off":
+            self.player.BrawlersUnlockedState = Players.CreateNewBrawlersList()
+        else:
+            self.player.BrawlersUnlockedState = build_brawlers_unlocked_state(
+                Players.UnlockType, Players.BrawlersDict, Players.brawlers_id
+            )
         db = TinyDB('Database/Player/data.db')
 
         data = {
