@@ -31,7 +31,7 @@ class Server:
 	def start(self):
 		if not os.path.exists('./config.json'):
 			print("Creating config.json...")
-			Config.create_config(self)
+			Config.create_config()
 
 
 
