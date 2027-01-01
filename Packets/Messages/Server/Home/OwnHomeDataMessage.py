@@ -59,7 +59,7 @@ class OwnHomeDataMessage(Writer):
         self.writeBoolean(True)
 
         self.writeVint(self.player.tokensdoubler)  # Token doubler ammount
-        self.writeVint(Helpers.LeaderboardTimer(self))  # Season End Timer
+        self.writeVint(Helpers.LeaderboardTimer())  # Season End Timer
         self.writeVint(0)
         self.writeVint(0)
 
@@ -164,7 +164,7 @@ class OwnHomeDataMessage(Writer):
             self.writeVint(EventSlots.maps.index(map) + 1)
             self.writeVint(EventSlots.maps.index(map) + 1)
             self.writeVint(map['Ended'])  # IsActive | 0 = Active, 1 = Disabled
-            self.writeVint(Helpers.EventTimer(self))  # Timer
+            self.writeVint(Helpers.EventTimer())  # Timer
 
             self.writeVint(map['Tokens'])
             self.writeScId(15, map['ID'])
@@ -378,4 +378,3 @@ class OwnHomeDataMessage(Writer):
         self.writeVint(0)
         self.writeVint(self.player.tutorial) # Tutorial State
         self.writeVint(1585502369)
-

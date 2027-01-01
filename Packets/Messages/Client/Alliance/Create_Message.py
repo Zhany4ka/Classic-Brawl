@@ -22,7 +22,7 @@ class Create_Message(BSMessageReader):
     def decode(self):
         # ClubID
         self.clubHighID = 0
-        self.clubLowID = Helpers.randomClubID(self)
+        self.clubLowID = Helpers.randomClubID()
 
         # Info
         self.clubName           = self.read_string()    # Club name 

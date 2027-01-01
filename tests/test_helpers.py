@@ -19,6 +19,14 @@ class HelpersTests(unittest.TestCase):
         self.assertEqual(len(self.helpers.randomStringDigits(8)), 8)
         self.assertEqual(self.helpers.randomStringDigits(0), "")
 
+    def test_helpers_are_usable_without_an_instance(self):
+        self.assertEqual(len(Helpers.randomStringDigits(8)), 8)
+        for value in (Helpers.randomID(), Helpers.randomClubID()):
+            self.assertGreaterEqual(value, 100_000_000)
+            self.assertLess(value, 1_000_000_000)
+        self.assertIsInstance(Helpers.LeaderboardTimer(), int)
+        self.assertIsInstance(Helpers.EventTimer(), int)
+
     def test_random_strings_are_not_identical(self):
         self.assertNotEqual(
             self.helpers.randomStringDigits(40), self.helpers.randomStringDigits(40)

@@ -63,9 +63,9 @@ class LoginMessage(BSMessageReader):
                 TeamGameroomDataMessage(self.client, self.player).send()
             
         else:
-            self.player.low_id = Helpers.randomID(self)
+            self.player.low_id = Helpers.randomID()
             self.player.high_id = 0
-            self.player.token = Helpers.randomStringDigits(self)
+            self.player.token = Helpers.randomStringDigits()
 
             LoginOkMessage(self.client, self.player).send()
             OwnHomeDataMessage(self.client, self.player).send()

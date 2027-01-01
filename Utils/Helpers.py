@@ -25,21 +25,26 @@ _ALPHANUMERIC = string.ascii_letters + string.digits
 
 class Helpers:
 
-    def randomStringDigits(self, length=40):
+    @staticmethod
+    def randomStringDigits(length=40):
         """Generate a session token of random letters and digits."""
         return ''.join(secrets.choice(_ALPHANUMERIC) for _ in range(length))
 
-    def _randomNineDigitId(self):
+    @staticmethod
+    def _randomNineDigitId():
         # Always nine digits: never silently drop a leading zero.
         return 100_000_000 + secrets.randbelow(900_000_000)
 
-    def randomID(self):
-        return self._randomNineDigitId()
+    @staticmethod
+    def randomID():
+        return Helpers._randomNineDigitId()
 
-    def randomClubID(self):
-        return self._randomNineDigitId()
+    @staticmethod
+    def randomClubID():
+        return Helpers._randomNineDigitId()
 
-    def LeaderboardTimer(self):
+    @staticmethod
+    def LeaderboardTimer():
         result = time.localtime(int(time.time()))
         day = (
             result.tm_sec
@@ -49,6 +54,7 @@ class Helpers:
         )
         return _MONTH_SECONDS[result.tm_mon] - day
 
-    def EventTimer(self):
+    @staticmethod
+    def EventTimer():
         result = time.localtime(int(time.time()))
         return 86400 - (result.tm_sec + (result.tm_min * 60) + (result.tm_hour * 3600))
