@@ -1,6 +1,8 @@
 import unittest
+from unittest import mock
 
 from Database.DatabaseManager import DataBase
+from Files.CsvLogic.Cards import Cards
 from Logic.Shop import Shop
 from Packets.Commands.Client.LogicPurchaseOfferCommand import LogicPurchaseOfferCommand
 from Packets.Commands.Client.LogicPurchaseHeroLvlUpMaterialCommand import (
@@ -9,6 +11,7 @@ from Packets.Commands.Client.LogicPurchaseHeroLvlUpMaterialCommand import (
 from Packets.Commands.Client.LogicSetPlayerNameColorCommand import (
     LogicSetPlayerNameColorCommand,
 )
+from Packets.Commands.Client.LogicSelectSkinCommand import LogicSelectSkinCommand
 from Packets.Commands.Client.LogicRemoveNewTagBrawler import LogicRemoveNewTagBrawler
 from Packets.Commands.Client.LogicUpgradeBrawler import Upgrade_Brawler
 from Utils.Writer import Writer
@@ -205,6 +208,77 @@ class OfferPurchaseTests(CommandHandlerTestCase):
 
         loaded = self.reload()
         self.assertEqual((loaded.gems, loaded.star_points), (500, 500))
+
+
+def select_skin_payload(skin_id, brawler_id):
+    return command_payload(0, 0, 0, 0, 0, skin_id, 0, 0, 0, 0, 0, 0, brawler_id)
+
+
+class SelectSkinTests(CommandHandlerTestCase):
+    def make_message(self, player, skin_id=29, brawler_id=1):
+        socket = RecordingSocket()
+        message = LogicSelectSkinCommand(
+            socket, player, select_skin_payload(skin_id, brawler_id)
+        )
+        message.decode()
+        return message, socket
+
+    def patch_cards(self, values):
+        return mock.patch.object(
+            Cards,
+            "get_spg_by_brawler_id",
+            side_effect=lambda _reader, brawler_id, kind: values.get((brawler_id, kind)),
+        )
+
+    def test_selected_skin_and_brawler_cards_are_persisted(self):
+        player = self.make_account()
+
+        message, _socket = self.make_message(player, skin_id=29, brawler_id=1)
+        with self.patch_cards({(1, 4): 77, (1, 5): 273}):
+            message.process()
+
+        self.assertEqual(player.skin_id, 29)
+        self.assertEqual(player.brawler_id, 1)
+        self.assertEqual(player.brawlers_skins["1"], 29)
+        self.assertEqual(player.starpower, 77)
+        self.assertEqual(player.gadget, 273)
+
+        loaded = self.reload()
+        self.assertEqual(loaded.skin_id, 29)
+        self.assertEqual(loaded.brawler_id, 1)
+        self.assertEqual(loaded.brawlers_skins["1"], 29)
+        self.assertEqual(loaded.starpower, 77)
+        self.assertEqual(loaded.gadget, 273)
+
+    def test_unknown_brawler_leaves_the_selection_unchanged(self):
+        player = self.make_account()
+        before_skins = dict(player.brawlers_skins)
+
+        message, _socket = self.make_message(player, skin_id=7, brawler_id=999)
+        with self.patch_cards({}):
+            message.process()
+
+        self.assertEqual(player.brawler_id, 0)
+        self.assertEqual(player.skin_id, 0)
+        self.assertEqual(player.brawlers_skins, before_skins)
+        self.assertEqual(self.reload().brawlers_skins, before_skins)
+
+    def test_missing_card_lookup_keeps_the_previous_selection(self):
+        player = self.make_account()
+        player.starpower = 5
+        player.gadget = 6
+        DataBase.replaceValue(self.holder(player), "starpower", 5)
+        DataBase.replaceValue(self.holder(player), "gadget", 6)
+
+        message, _socket = self.make_message(player, skin_id=29, brawler_id=1)
+        with self.patch_cards({}):
+            message.process()
+
+        self.assertEqual(player.brawler_id, 1)
+        self.assertEqual(player.starpower, 5)
+        self.assertEqual(player.gadget, 6)
+        loaded = self.reload()
+        self.assertEqual((loaded.starpower, loaded.gadget), (5, 6))
 
 
 if __name__ == "__main__":
