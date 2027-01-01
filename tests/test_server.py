@@ -97,6 +97,27 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(socket.closed)
         self.assertEqual(socket.sent, [])
 
+    def test_login_packet_registers_the_client_socket(self):
+        class LoginStub:
+            def __init__(self, client, player, payload):
+                self.player = player
+
+            def decode(self):
+                pass
+
+            def process(self):
+                self.player.low_id = 987654321
+
+        socket = FakeSocket(frame(10101, b""))
+        thread = ClientThread(socket, ("127.0.0.1", 50000))
+        self.addCleanup(Server.Clients["Clients"].pop, "987654321", None)
+        with mock.patch.dict(main.packets, {10101: LoginStub}, clear=True):
+            thread.run()
+
+        self.assertIn("987654321", Server.Clients["Clients"])
+        self.assertIs(Server.Clients["Clients"]["987654321"]["SocketInfo"], socket)
+        self.assertIs(thread.player.ClientDict, Server.Clients)
+
     def test_main_reports_listen_failure(self):
         output = StringIO()
         with mock.patch.object(Server, "start", side_effect=OSError("address in use")):
