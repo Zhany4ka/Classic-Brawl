@@ -18,9 +18,10 @@ class LogicRemoveNewTagBrawler(BSMessageReader):
 
 
     def process(self):
-        if self.player.Brawler_newTag[str(self.BrawlerID)] == 1:
-                self.player.Brawler_newTag[str(self.BrawlerID)] = 0
-                DataBase.replaceValue(self, 'brawlerNewTag', self.player.Brawler_newTag)
+        key = str(self.BrawlerID)
+        if self.player.Brawler_newTag.get(key) == 1:
+            self.player.Brawler_newTag[key] = 0
+            DataBase.replaceValue(self, 'brawlerNewTag', self.player.Brawler_newTag)
         
         #if self.player.Brawler_level[str(self.BrawlerID)] == 1:
          #   DataBase.replaceValue(self, 'gold', self.player.gold -20)

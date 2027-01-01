@@ -18,7 +18,10 @@ class Upgrade_Brawler(BSMessageReader):
 
 
     def process(self):
-        self.player.Brawler_level[str(self.BrawlerID)] += 1
+        key = str(self.BrawlerID)
+        if key not in self.player.Brawler_level:
+            return
+        self.player.Brawler_level[key] += 1
         DataBase.replaceValue(self, 'brawlerPowerLevel', self.player.Brawler_level)
         
         #if self.player.Brawler_level[str(self.BrawlerID)] == 1:
