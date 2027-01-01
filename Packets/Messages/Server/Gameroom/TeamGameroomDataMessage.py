@@ -9,13 +9,20 @@ class TeamGameroomDataMessage(Writer):
         self.player = player
         self.playerCount = 1
 
+    def _member_view(self, member):
+        """Return the brawler state shown in the lobby for one member."""
+        brawler_id = member.get("brawlerID", 0)
+        key = str(brawler_id)
+        star_power = self.player.Brawler_starPower.get(key, 0)
+        level = self.player.Brawler_level.get(key, 0) + (2 if star_power >= 1 else 1)
+        return {
+            "brawlerID": brawler_id,
+            "trophies": self.player.brawlers_trophies.get(key, 0),
+            "trophiesForRank": self.player.brawlers_trophies_in_rank.get(key, 0),
+            "level": level,
+        }
+
     def encode(self):
-        brawler_trophies = self.player.brawlers_trophies[str(self.player.brawler_id)]
-        brawler_trophies_for_rank = self.player.brawlers_trophies_in_rank[str(self.player.brawler_id)]
-        if self.player.Brawler_starPower[str(self.player.brawler_id)] >= 1:
-            brawler_level = self.player.Brawler_level[str(self.player.brawler_id)] + 2
-        else:
-            brawler_level = self.player.Brawler_level[str(self.player.brawler_id)] + 1
         DataBase.loadGameroom(self)
         if self.player.room_id != 0:
             self.writeVint(1) #mode
@@ -37,17 +44,18 @@ class TeamGameroomDataMessage(Writer):
             self.writeScId(15, self.mapID)               # MapID
 
             for player,values in self.playersdata.items():
+                view = self._member_view(values)
                 # Player
                 self.writeVint(self.playerCount)
                 self.writeVint(self.playersdata[player]["IsHost"])       # Gameroom owner boolean
                 self.writeInt(0)                                      # HighID
                 self.writeInt(int(self.playersdata[player]["LowID"]))         # LowID
 
-                self.writeScId(16, self.player.brawler_id)
+                self.writeScId(16, view["brawlerID"])
                 self.writeScId(29, self.player.skin_id)
-                self.writeVint(brawler_trophies)
-                self.writeVint(brawler_trophies_for_rank)
-                self.writeVint(brawler_level)
+                self.writeVint(view["trophies"])
+                self.writeVint(view["trophiesForRank"])
+                self.writeVint(view["level"])
 
                 self.writeVint(3)                                   # Player State | 11: Events, 10: Brawlers, 9: Writing..., 8: Training, 7: Spectactor, 6: Offline, 5: End Combat Screen, 4: Searching, 3: Not Ready, 2: AFK, 1: In Combat, 0: OffLine
                 self.writeVint(self.playersdata[player]["Ready"])    # Is ready
@@ -74,5 +82,3 @@ class TeamGameroomDataMessage(Writer):
                 self.writeVint(6)
             else:
                 self.writeVint(2)
-        else:
-            print(self.player.room_id)

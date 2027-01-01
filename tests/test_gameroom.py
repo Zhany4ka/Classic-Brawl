@@ -62,6 +62,24 @@ class GameroomTestCase(DatabaseTestCase):
             "Clients": {str(player.low_id): {"SocketInfo": socket}}
         }
 
+    def add_guest(self, guest_id=222, guest_name="Bob", brawler_id=1):
+        db = TinyDB("Database/Gameroom/gameroom.db")
+        row = db.all()[0]
+        row["info"]["PlayerCount"] = 2
+        row["info"][str(guest_id)] = {
+            "host": 0,
+            "lowID": guest_id,
+            "name": guest_name,
+            "Team": 1,
+            "Ready": 0,
+            "brawlerID": brawler_id,
+            "starpower": 0,
+            "gadget": 0,
+            "profileIcon": 0,
+            "namecolor": 0,
+        }
+        db.update({"info": row["info"]}, doc_ids=[row.doc_id])
+
 
 class TeamLeaveTests(GameroomTestCase):
     def test_leaving_clears_the_stored_room_id(self):
@@ -109,6 +127,43 @@ class TeamGameroomDataTests(GameroomTestCase):
         payload = socket.sent[0]
         self.assertIn(b"Alice", payload)
         self.assertEqual(int.from_bytes(payload[:2], "big"), 24124)
+
+    def test_room_payload_lists_every_member(self):
+        player = self.make_room_player()
+        self.add_guest()
+        socket = RecordingSocket()
+
+        TeamGameroomDataMessage(socket, player).send()
+
+        payload = socket.sent[0]
+        self.assertIn(b"Alice", payload)
+        self.assertIn(b"Bob", payload)
+
+    def test_member_view_uses_each_members_own_brawler_state(self):
+        player = self.make_room_player()
+        for brawler_id, trophies, rank, level, star_power in (
+            ("0", 11, 3, 5, 0),
+            ("1", 22, 4, 6, 1),
+        ):
+            player.brawlers_trophies[brawler_id] = trophies
+            player.brawlers_trophies_in_rank[brawler_id] = rank
+            player.Brawler_level[brawler_id] = level
+            player.Brawler_starPower[brawler_id] = star_power
+        self.add_guest()
+        message = TeamGameroomDataMessage(RecordingSocket(), player)
+        DataBase.loadGameroom(message)
+
+        host = message._member_view(message.playersdata["123456789"])
+        guest = message._member_view(message.playersdata["222"])
+
+        self.assertEqual(
+            host,
+            {"brawlerID": 0, "trophies": 11, "trophiesForRank": 3, "level": 6},
+        )
+        self.assertEqual(
+            guest,
+            {"brawlerID": 1, "trophies": 22, "trophiesForRank": 4, "level": 8},
+        )
 
 
 def create_payload(map_slot, map_id, room_type=0):
