@@ -1,6 +1,10 @@
 import unittest
 from types import SimpleNamespace
+from contextlib import redirect_stdout
+from io import StringIO
+from unittest import mock
 
+import Utils.Writer as writer_module
 from Utils.Writer import Writer
 from Utils.Reader import BSMessageReader
 
@@ -176,6 +180,23 @@ class WriterFramingTests(unittest.TestCase):
             writer.writeVint(value)
         reader = BSMessageReader(writer.buffer)
         self.assertEqual([reader.read_Vint() for _ in values], values)
+
+    def test_packet_logging_follows_the_show_packets_setting(self):
+        packet = TestWriter(packet_id=24101, version=0, payload=b"x")
+        packet.client = FakeSocket()
+
+        output = StringIO()
+        with mock.patch.object(writer_module, "_packet_settings", {"ShowPacketsInLog": False}):
+            with redirect_stdout(output):
+                packet.send()
+        self.assertEqual(output.getvalue(), "")
+
+        packet.client = FakeSocket()
+        output = StringIO()
+        with mock.patch.object(writer_module, "_packet_settings", {"ShowPacketsInLog": True}):
+            with redirect_stdout(output):
+                packet.send()
+        self.assertIn("24101 TestWriter", output.getvalue())
 
 
 if __name__ == "__main__":
