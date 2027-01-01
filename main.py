@@ -32,7 +32,7 @@ def build_parser():
 	parser.add_argument(
 		'--port',
 		type=int,
-		default=int(os.environ.get('CLASSIC_BRAWL_PORT', DEFAULT_PORT)),
+		default=os.environ.get('CLASSIC_BRAWL_PORT', str(DEFAULT_PORT)),
 		help='port to listen on (default: %(default)s)',
 	)
 	return parser

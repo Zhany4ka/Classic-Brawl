@@ -1,6 +1,6 @@
 import os
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest import mock
 
@@ -65,6 +65,13 @@ class ServerTests(unittest.TestCase):
             args = build_parser().parse_args([])
         self.assertEqual(args.host, "127.0.0.1")
         self.assertEqual(args.port, 9444)
+
+    def test_parser_rejects_malformed_port_environment(self):
+        with mock.patch.dict(os.environ, {"CLASSIC_BRAWL_PORT": "not-a-port"}, clear=False):
+            with redirect_stderr(StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    build_parser().parse_args([])
+        self.assertEqual(raised.exception.code, 2)
 
     def test_client_thread_dispatches_keepalive_and_closes(self):
         socket = FakeSocket(frame(10108, b"") + frame(10108, b""))
