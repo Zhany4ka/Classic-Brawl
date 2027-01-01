@@ -1,79 +1,50 @@
-import csv
+from Files.CsvLogic.csv_utils import read_rows
+
+CHARACTERS_PATH = "GameAssets/csv_logic/characters.csv"
+SKINS_PATH = "GameAssets/csv_logic/skins.csv"
+SKIN_CONFS_PATH = "GameAssets/csv_logic/skin_confs.csv"
+
+
+def _is_playable_hero(row):
+    return row[20] == "Hero" and row[2].lower() != "true" and row[1].lower() != "true"
+
 
 class Characters:
 
     def get_brawlers_id():
-        BrawlersID = []
-        with open('GameAssets/csv_logic/characters.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[20] == 'Hero' and row[2].lower() != 'true' and row[1].lower() != 'true':
-                        BrawlersID.append(line_count - 2)
-                    line_count += 1
-
-            return BrawlersID
+        brawlers_id = []
+        rows = read_rows(CHARACTERS_PATH)
+        for index in range(2, len(rows)):
+            if _is_playable_hero(rows[index]):
+                brawlers_id.append(index - 2)
+        return brawlers_id
 
     def get_brawler_csv_name():
-        BrawlersName = []
-        with open('GameAssets/csv_logic/characters.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
+        names = []
+        rows = read_rows(CHARACTERS_PATH)
+        for index in range(2, len(rows)):
+            if _is_playable_hero(rows[index]):
+                names.append(rows[index][0])
+        return names
 
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[20] == 'Hero' and row[2].lower() != 'true' and row[1].lower() != 'true':
-                        BrawlersName.append(row[0])
-                    line_count += 1
-
-            return BrawlersName
-    
     def get_brawler_by_skin_id(self, skin_id):
-        skins_file =  open('GameAssets/csv_logic/skins.csv')
-        csv_reader = csv.reader(skins_file, delimiter=',')
-        line_count = 0
-        print(skin_id)
+        """Return the brawler index owning ``skin_id``, or None if unknown."""
+        skins_rows = read_rows(SKINS_PATH)
+        row_index = skin_id + 2
+        if row_index >= len(skins_rows):
+            return None
+        conf_name = skins_rows[row_index][1]
 
-        for row in csv_reader:
+        brawler_name = None
+        for row in read_rows(SKIN_CONFS_PATH):
+            if row and row[0] == conf_name:
+                brawler_name = row[1]
+                break
+        if brawler_name is None:
+            return None
 
-            if line_count == 0 or line_count == 1:
-                line_count += 1
-            else:
-                line_count += 1
-                if line_count == skin_id + 3:
-                    conf = row[1]
-                    line_count += 1
-
-                    sconf_file = open('GameAssets/csv_logic/skin_confs.csv')
-                    csv_reader = csv.reader(sconf_file, delimiter=',')
-                    line_count = 0
-
-                    for row in csv_reader:
-                        if row[0] == conf:
-                            brawler = row[1]
-
-                            char_file = open('GameAssets/csv_logic/characters.csv')
-                            csv_reader = csv.reader(char_file, delimiter=',')
-                            line_count = 0
-
-                            for row in csv_reader:
-                                if line_count == 0 or line_count == 1:
-                                    line_count += 1
-                                else:
-                                    line_count += 1
-                                    if row[0] == brawler:
-                                        id = line_count - 3
-
-                                        skins_file.close()
-                                        sconf_file.close()
-                                        char_file.close()
-
-                                        return id
-
-
+        characters_rows = read_rows(CHARACTERS_PATH)
+        for index in range(2, len(characters_rows)):
+            if characters_rows[index][0] == brawler_name:
+                return index - 2
+        return None

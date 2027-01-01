@@ -1,113 +1,71 @@
-import csv
-from time import perf_counter
+from Files.CsvLogic.csv_utils import read_rows
+
+CHARACTERS_PATH = "GameAssets/csv_logic/characters.csv"
+CARDS_PATH = "GameAssets/csv_logic/cards.csv"
+
+
+def _skill_type(row):
+    return row[5].lower()
+
+
+def _find_character_name(brawler_id):
+    characters_rows = read_rows(CHARACTERS_PATH)
+    row_index = brawler_id + 2
+    if row_index >= len(characters_rows):
+        return None
+    return characters_rows[row_index][0]
+
 
 class Cards:
 
     def get_spg_id():
-
-        CardSkillsID = []
-
-        with open('GameAssets/csv_logic/cards.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[5].lower() == '4' or row[5].lower() == '5':
-                        CardSkillsID.append(line_count - 2)
-                    line_count += 1
-
-            return CardSkillsID
+        card_skills_id = []
+        rows = read_rows(CARDS_PATH)
+        for index in range(2, len(rows)):
+            if _skill_type(rows[index]) in ("4", "5"):
+                card_skills_id.append(index - 2)
+        return card_skills_id
 
     def get_spg_by_brawler_id(self, brawler_id, type):
-        char_file = open('GameAssets/csv_logic/characters.csv')
-        csv_reader = csv.reader(char_file, delimiter=',')
-        line_count = 0
-
-        for row in csv_reader:
-            if line_count == 0 or line_count == 1:
-                line_count += 1
-            else:
-                line_count += 1
-                if line_count == brawler_id + 3:
-                    name = row[0]
-                    line_count += 1
-
-                    cards_file = open('GameAssets/csv_logic/cards.csv')
-                    csv_reader = csv.reader(cards_file, delimiter=',')
-                    line_count = 0
-
-                    for row in csv_reader:
-                        if line_count == 0 or line_count == 1:
-                            line_count += 1
-                        else:
-                            line_count += 1
-                            if type == 4:
-                                if row[5].lower() == '4' and row[3] == name:
-                                    id = line_count - 3
-                                    char_file.close()
-                                    cards_file.close()
-                                    return id
-
-                            elif type == 5:
-                                if row[3] == name and row[5].lower() == '5':
-                                    id = line_count - 3
-                                    char_file.close()
-                                    cards_file.close()
-                                    return id
-
-
+        """Return the card index for a brawler's star power (4) or gadget (5)."""
+        name = _find_character_name(brawler_id)
+        if name is None:
+            return None
+        if type not in (4, 5):
+            return None
+        wanted = str(type)
+        rows = read_rows(CARDS_PATH)
+        for index in range(2, len(rows)):
+            row = rows[index]
+            if _skill_type(row) == wanted and row[3] == name:
+                return index - 2
+        return None
 
     def get_unlocked_spg(self, brawler_id):
-        char_file =  open('GameAssets/csv_logic/characters.csv')
-        csv_reader = csv.reader(char_file, delimiter=',')
-        line_count = 0
-        id = []
-
-        for row in csv_reader:
-            if line_count == 0 or line_count == 1:
-                line_count += 1
-            else:
-                line_count += 1
-                if line_count == brawler_id + 3:
-                    name = row[0]
-                    line_count += 1
-
-                    cards_file = open('GameAssets/csv_logic/cards.csv')
-                    csv_reader = csv.reader(cards_file, delimiter=',')
-                    line_count = 0
-
-                    for row in csv_reader:
-                        if line_count == 0 or line_count == 1:
-                            line_count += 1
-                        else:
-                            line_count += 1
-                            if row[5].lower() == '4' and row[3] == name and row[4] != "true" or row[3] == name and row[5].lower() == '5' and row[4] != "true":
-                                print(row[0], line_count - 3)
-                                id.append(line_count - 3)
-
-                    return id
-                    char_file.close()
-                    cards_file.close()
-
-
+        """Return card indexes of the brawler's unlocked star powers and gadgets."""
+        name = _find_character_name(brawler_id)
+        if name is None:
+            return None
+        ids = []
+        rows = read_rows(CARDS_PATH)
+        for index in range(2, len(rows)):
+            row = rows[index]
+            skill_type = _skill_type(row)
+            if row[3] != name or row[4] == "true":
+                continue
+            if skill_type in ("4", "5"):
+                ids.append(index - 2)
+        return ids
 
     def get_brawler_unlock():
-
-        CardUnlockID = []
-
-        with open('GameAssets/csv_logic/cards.csv') as csv_file:
-            csv_reader = csv.reader(csv_file, delimiter=',')
-            line_count = 0
-            for row in csv_reader:
-
-                if line_count == 0 or line_count == 1:
-                    line_count += 1
-                else:
-                    if row[5].lower() == '0' and row[3].lower() != "homer" and row[3].lower() != "blower" and row[3].lower() != "controller":
-                        CardUnlockID.append(line_count - 2)
-                    line_count += 1
-                    
-            return CardUnlockID 
+        card_unlock_id = []
+        rows = read_rows(CARDS_PATH)
+        for index in range(2, len(rows)):
+            row = rows[index]
+            if _skill_type(row) == "0" and row[3].lower() not in (
+                "homer",
+                "blower",
+                "controller",
+            ):
+                card_unlock_id.append(index - 2)
+        return card_unlock_id
