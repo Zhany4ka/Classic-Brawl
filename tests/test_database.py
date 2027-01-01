@@ -90,5 +90,157 @@ class AccountPersistenceTests(DatabaseTestCase):
         self.assertTrue((self.tmp / "Database/Player/data.db").exists())
 
 
+class GameroomPersistenceTests(DatabaseTestCase):
+    def make_room_player(self, room_id=777):
+        player = self.make_player()
+        player.room_id = room_id
+        player.map_id = 7
+        player.team = 0
+        player.isReady = 1
+        player.brawler_id = 0
+        player.starpower = 0
+        player.gadget = 0
+        player.profile_icon = 0
+        player.name_color = 0
+        return player
+
+    def test_create_and_load_gameroom(self):
+        player = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(player))
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        DataBase.loadGameroom(reader)
+
+        self.assertEqual(reader.mapID, 7)
+        self.assertEqual(reader.useGadget, 1)
+        self.assertEqual(reader.playerCount, 1)
+        self.assertEqual(reader.playersdata["123456789"]["name"], "Alice")
+        self.assertEqual(reader.playersdata["123456789"]["LowID"], "123456789")
+        self.assertEqual(reader.playersdata["123456789"]["IsHost"], 1)
+
+    def test_replace_room_value(self):
+        player = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(player))
+        DataBase.replaceGameroomValue(self.holder(player), "mapID", 9, "room")
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        DataBase.loadGameroom(reader)
+        self.assertEqual(reader.mapID, 9)
+
+    def test_missing_gameroom_clears_player_room_id(self):
+        account = self.make_player()
+        DataBase.createAccount(self.holder(account))
+
+        player = self.make_room_player(room_id=999)
+        DataBase.loadGameroom(self.holder(player))
+        self.assertEqual(player.room_id, 0)
+
+        reloaded = self.make_player()
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.room_id, 0)
+
+    def test_update_member_settings_in_gameroom(self):
+        player = self.make_room_player()
+        DataBase.createGameroomDB(self.holder(player))
+        player.team = 2
+        player.isReady = 0
+        player.brawler_id = 5
+        player.profile_icon = 3
+        DataBase.UpdateGameroomPlayerInfo(self.holder(player), player.low_id)
+
+        reader = SimpleNamespace(player=SimpleNamespace(room_id=777))
+        DataBase.loadGameroom(reader)
+        saved = reader.playersdata["123456789"]
+        self.assertEqual(saved["Team"], 2)
+        self.assertEqual(saved["Ready"], 0)
+        self.assertEqual(saved["brawlerID"], 5)
+        self.assertEqual(saved["profileIcon"], 3)
+
+
+class ClubPersistenceTests(DatabaseTestCase):
+    CLUB_ID = 555
+
+    def club_holder(self, **overrides):
+        player = self.make_player()
+        player.club_low_id = self.CLUB_ID
+        holder = SimpleNamespace(
+            player=player,
+            clubName="Test Club",
+            clubdescription="Test description",
+            clubbadgeID=1,
+            clubtype=0,
+            clubtrophiesneeded=0,
+            clubfriendlyfamily=0,
+        )
+        for key, value in overrides.items():
+            setattr(holder, key, value)
+        return holder
+
+    def test_create_and_load_club(self):
+        DataBase.createClub(self.club_holder(), self.CLUB_ID)
+
+        reader = SimpleNamespace()
+        DataBase.loadClub(reader, self.CLUB_ID)
+
+        self.assertEqual(reader.clubName, "Test Club")
+        self.assertEqual(reader.clubdescription, "Test description")
+        self.assertEqual(reader.clubmembercount, 1)
+        self.assertEqual(reader.plrids, [123456789])
+
+    def test_welcome_chat_message_and_new_messages(self):
+        DataBase.createClub(self.club_holder(), self.CLUB_ID)
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=self.CLUB_ID))
+
+        DataBase.GetmsgCount(reader, self.CLUB_ID)
+        self.assertEqual(reader.MessageCount, 1)
+
+        DataBase.Addmsg(reader, self.CLUB_ID, 2, 1, 123456789, "Alice", 2, "Hello club")
+        DataBase.GetmsgCount(reader, self.CLUB_ID)
+        self.assertEqual(reader.MessageCount, 2)
+        self.assertEqual(reader.player.message_tick, 2)
+
+    def test_add_and_remove_member(self):
+        DataBase.createClub(self.club_holder(), self.CLUB_ID)
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=self.CLUB_ID))
+
+        DataBase.AddMember(reader, self.CLUB_ID, 456, "Bob", 1)
+        reader_after_add = SimpleNamespace()
+        DataBase.loadClub(reader_after_add, self.CLUB_ID)
+        self.assertEqual(reader_after_add.clubmembercount, 2)
+        self.assertEqual(sorted(reader_after_add.plrids), [456, 123456789])
+
+        DataBase.AddMember(reader, self.CLUB_ID, 456, "Bob", 2)
+        reader_after_remove = SimpleNamespace()
+        DataBase.loadClub(reader_after_remove, self.CLUB_ID)
+        self.assertEqual(reader_after_remove.clubmembercount, 1)
+        self.assertEqual(reader_after_remove.plrids, [123456789])
+
+    def test_disband_removes_club_and_chat(self):
+        DataBase.createClub(self.club_holder(), self.CLUB_ID)
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=self.CLUB_ID))
+
+        DataBase.AddMember(reader, self.CLUB_ID, 123456789, "Alice", 0)
+
+        with self.assertRaises(IndexError):
+            DataBase.loadClub(SimpleNamespace(), self.CLUB_ID)
+        from tinydb import TinyDB
+
+        self.assertEqual(TinyDB("Database/Club/club.db").all(), [])
+        self.assertEqual(TinyDB("Database/Club/chat.db").all(), [])
+
+    def test_replace_club_settings(self):
+        DataBase.createClub(self.club_holder(), self.CLUB_ID)
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=self.CLUB_ID))
+        DataBase.replaceClubValue(reader, 0, "New description", 7, 1, 500, 1)
+
+        loaded = SimpleNamespace()
+        DataBase.loadClub(loaded, self.CLUB_ID)
+        self.assertEqual(loaded.clubdescription, "New description")
+        self.assertEqual(loaded.clubbadgeID, 7)
+        self.assertEqual(loaded.clubtype, 1)
+        self.assertEqual(loaded.clubtrophiesneeded, 500)
+        self.assertEqual(loaded.clubfriendlyfamily, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
