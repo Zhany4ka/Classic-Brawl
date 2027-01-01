@@ -14,7 +14,10 @@ class TeamLeaveMessage(BSMessageReader):
         pass
 
     def process(self):
+        if self.player.room_id == 0:
+            return
+
         TeamLeftMessage(self.client, self.player).sendWithLowID(self.player.low_id)
         DataBase.replaceGameroomValue(self, str(self.player.room_id), self.player.low_id, "removePlayer")
-        DataBase.replaceValue(self, 'roomID', self.player.room_id)
         self.player.room_id = 0
+        DataBase.replaceValue(self, 'roomID', 0)
