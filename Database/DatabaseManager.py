@@ -58,6 +58,7 @@ class DataBase:
         if not isinstance(info, dict):
             return
 
+        self.player.account_loaded = True
         for stored_name, attribute in ACCOUNT_FIELDS:
             if stored_name in info:
                 setattr(self.player, attribute, info[stored_name])
@@ -129,6 +130,7 @@ class DataBase:
         }
 
         db.insert(data)
+        self.player.account_loaded = True
 
     def getAllPlayers(self):
         db = TinyDB('Database/Player/data.db')

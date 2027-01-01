@@ -33,6 +33,7 @@ class Players:
 	high_id = 0
 	low_id = 0
 	token = "None"
+	account_loaded = False
 	IsFacebookLinked = 0
 	FacebookID = "None"
 	FacebookToken = "None"

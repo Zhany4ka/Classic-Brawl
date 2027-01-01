@@ -263,8 +263,8 @@ class OwnHomeDataMessage(Writer):
         self.writeVint(self.player.high_id)  # High Id
         self.writeVint(self.player.low_id)  # Low Id
 
-        if self.player.name == "Guest":
-            self.writeString("Guest")  # Player Name
+        if not self.player.account_loaded:
+            self.writeString(self.player.name)  # Player Name
             self.writeVint(0)
             DataBase.createAccount(self)
         else:

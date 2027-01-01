@@ -34,6 +34,9 @@ class PlayerStateTests(unittest.TestCase):
         self.assertEqual(player.gold, Players.settings["Gold"])
         self.assertEqual(player.region, Players.settings["Region"])
 
+    def test_account_loaded_flag_starts_false_for_each_connection(self):
+        self.assertFalse(Players(Device(None)).account_loaded)
+
     def test_create_new_brawlers_list_unlocks_only_the_tutorial_brawler(self):
         state = Players.CreateNewBrawlersList()
         self.assertEqual(state.get("0"), 1)

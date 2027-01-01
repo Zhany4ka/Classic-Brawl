@@ -81,5 +81,46 @@ class NewPlayerLoginTests(DatabaseTestCase):
         self.assertNotIn(player.token, ["test-token-alice"])
 
 
+class ReturningPlayerLoginTests(DatabaseTestCase):
+    def login(self, player, low_id, token):
+        player.patch_sha = "test-sha"
+        socket = FakeSocket()
+        message = LoginMessage(socket, player, login_payload(low_id, token))
+        message.decode()
+        message.process()
+        return socket
+
+    def test_returning_player_named_guest_keeps_a_single_account(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-guest", name="Guest", low_id=123456789)
+        DataBase.createAccount(self.holder(saved))
+
+        player = self.make_player(token="test-token-guest", name="Guest", low_id=123456789)
+        socket = self.login(player, 123456789, "test-token-guest")
+
+        self.assertEqual(socket.ids()[0], 20104)
+        self.assertIn(24101, socket.ids())
+        self.assertEqual(len(stored_accounts()), 1)
+        self.assertTrue(player.account_loaded)
+
+    def test_returning_player_restores_the_saved_profile(self):
+        from Database.DatabaseManager import DataBase
+
+        saved = self.make_player(token="test-token-bob", name="Bob", low_id=222333444)
+        saved.gems = 321
+        saved.gold = 654
+        DataBase.createAccount(self.holder(saved))
+
+        player = self.make_player(token="test-token-bob", name="Guest", low_id=222333444)
+        socket = self.login(player, 222333444, "test-token-bob")
+
+        self.assertEqual(player.name, "Bob")
+        self.assertEqual(player.gems, 321)
+        self.assertEqual(player.gold, 654)
+        self.assertEqual(len(stored_accounts()), 1)
+        self.assertIn(24101, socket.ids())
+
+
 if __name__ == "__main__":
     unittest.main()
