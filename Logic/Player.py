@@ -1,4 +1,3 @@
-import json
 from Utils.Settings import load_settings
 from Utils.Fingerprint import Fingerprint
 from Files.CsvLogic.Characters import Characters
@@ -55,7 +54,7 @@ class Players:
 
 	# General player (Brawler, Currency, etc..)
 	UnlockType = settings['UnlockedBrawlersOption']
-	BrawlersDict = json.loads(json.dumps(settings['UnlockedBrawler'][0]))
+	BrawlersDict = dict(settings['UnlockedBrawler'][0])
 	BrawlersUnlockedState = build_brawlers_unlocked_state(UnlockType, BrawlersDict, brawlers_id)
 
 
