@@ -7,7 +7,9 @@ from Logic.Player import Players
 from Packets.Messages.Client.Friend.AskForFriendSuggestionsMessage import (
     AskForFriendSuggestionsMessage,
 )
+from Packets.Messages.Client.Home.GetLeaderboardMessage import GetLeaderboardMessage
 from Packets.Messages.Server.Home.PlayerProfileMessage import PlayerProfileMessage
+from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
 
@@ -104,6 +106,52 @@ class FriendSuggestionTests(SocialTestCase):
         socket = self.suggestions(viewer)
 
         self.assertEqual(socket.ids(), [20199])
+        self.assertIn(b"Test Club", socket.sent[0])
+
+
+def leaderboard_payload(is_local, board_type):
+    writer = Writer(None)
+    writer.writeVint(is_local)
+    writer.writeVint(board_type)
+    return writer.buffer
+
+
+class LeaderboardTests(SocialTestCase):
+    def request(self, viewer, is_local, board_type):
+        socket = RecordingSocket()
+        message = GetLeaderboardMessage(
+            socket, viewer, leaderboard_payload(is_local, board_type)
+        )
+        message.decode()
+        message.process()
+        return socket
+
+    def make_viewer(self):
+        viewer = self.make_player(token="test-token-bob", name="Bob", low_id=222333444)
+        DataBase.createAccount(self.holder(viewer))
+        return viewer
+
+    def test_player_leaderboards_tolerate_stale_club_references(self):
+        alice = self.make_account()
+        DataBase.replaceValue(self.holder(alice), "clubID", 555)
+        viewer = self.make_viewer()
+
+        for is_local in (0, 1):
+            with self.subTest(is_local=is_local):
+                socket = self.request(viewer, is_local, 1)
+                self.assertEqual(socket.ids(), [24403])
+                self.assertIn(b"Alice", socket.sent[0])
+                self.assertIn(b"Bob", socket.sent[0])
+
+    def test_player_leaderboard_shows_existing_club_names(self):
+        alice = self.make_account()
+        self.make_club(alice, name="Test Club")
+        DataBase.replaceValue(self.holder(alice), "clubID", 555)
+        viewer = self.make_viewer()
+
+        socket = self.request(viewer, 0, 1)
+
+        self.assertEqual(socket.ids(), [24403])
         self.assertIn(b"Test Club", socket.sent[0])
 
 

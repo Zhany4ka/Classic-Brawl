@@ -30,8 +30,7 @@ class GetLeaderboardLocalOkMessage(Writer):
 
             self.writeVint(1)
 
-            if player["clubID"] != 0:
-                DataBase.loadClub(self, player["clubID"])
+            if player["clubID"] != 0 and DataBase.loadClub(self, player["clubID"]):
                 self.writeString(self.clubName)
             else:
                 self.writeString()
