@@ -99,8 +99,10 @@ What is covered and how to add tests is described in
 | `GameAssets/` | Game CSV data and fingerprint used by packets |
 | `tests/` | Unit and dispatch tests |
 
-More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and
-[`docs/PROTOCOL.md`](docs/PROTOCOL.md).
+More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md),
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md) and
+[`CHANGELOG.md`](CHANGELOG.md).
 
 ## Authors and credits
 
