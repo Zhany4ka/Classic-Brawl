@@ -447,20 +447,35 @@ class DataBase:
     def GetmsgCount(self, clubID):
         db = TinyDB('Database/Club/chat.db')
         query = Query()
-        data = db.search(query.clubID == self.player.club_low_id)
-        data = data[0]
-        self.MessageCount = data['info']['Total']
+        data = db.search(query.clubID == clubID)
+        if not data or not isinstance(data[0].get('info'), dict):
+            self.MessageCount = 0
+            return 0
+        self.MessageCount = data[0]['info'].get('Total', 0)
+        return self.MessageCount
 
     def Addmsg(self, clubID, event, tick, Low_id, name, role, msg):
         db = TinyDB('Database/Club/chat.db')
         query = Query()
-        data = db.search(query.clubID == self.player.club_low_id)
+        data = db.search(query.clubID == clubID)
+        if not data or not isinstance(data[0].get('info'), dict):
+            return False
         data = data[0]
-        index = 0
-        for i in range(1, data['info']['Total'] + 1):
-            index += 1
-            if index == data['info']['Total']:
-                data['info'][str(i + 1)] = {"Event": event, "Tick":  data['info'][str(i)]['Tick'] + 1, "PlayerID": Low_id, "PlayerName": name, "PlayerRole": role, "Message": msg}
-                data['info']['Total'] = i + 1
-                self.player.message_tick = data['info'][str(i + 1)]['Tick']
-                db.update(data, query.clubID == self.player.club_low_id)
+        info = data['info']
+        total = info.get('Total', 0)
+        if total < 1 or str(total) not in info:
+            return False
+
+        new_message = {
+            "Event": event,
+            "Tick": info[str(total)]['Tick'] + 1,
+            "PlayerID": Low_id,
+            "PlayerName": name,
+            "PlayerRole": role,
+            "Message": msg,
+        }
+        info[str(total + 1)] = new_message
+        info['Total'] = total + 1
+        self.player.message_tick = new_message['Tick']
+        db.update(data, query.clubID == clubID)
+        return True

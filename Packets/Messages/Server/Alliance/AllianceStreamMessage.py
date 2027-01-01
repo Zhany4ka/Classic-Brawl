@@ -15,12 +15,13 @@ class AllianceStreamMessage(Writer):
         self.clubLowID = clubLowID
 
     def encode(self):
-        if self.clubLowID != 0:
-            DataBase.GetmsgCount(self, self.clubLowID)
+        if self.clubLowID != 0 and DataBase.GetmsgCount(self, self.clubLowID):
             self.writeVint(self.MessageCount) # Message count
             db = TinyDB('Database/Club/chat.db')
             query = Query()
-            data = db.search(query.clubID == self.player.club_low_id)
+            data = db.search(query.clubID == self.clubLowID)
+            if not data:
+                return
             data = data[0]
             for i in range(1, self.MessageCount + 1):
                 self.writeVint(data['info'][str(i)]['Event'])

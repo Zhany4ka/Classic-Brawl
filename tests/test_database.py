@@ -490,6 +490,25 @@ class ClubPersistenceTests(DatabaseTestCase):
         self.assertEqual(reader.plrnamecolor, 5)
         self.assertEqual(reader.plrexperience, 42)
 
+    def test_chat_operations_use_the_requested_club_id(self):
+        self._add_club(100, 0)
+        self._add_club(200, 0)
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=100, message_tick=0))
+
+        self.assertTrue(DataBase.Addmsg(reader, 200, 2, 0, 1, "Bob", 1, "Hello"))
+
+        self.assertEqual(DataBase.GetmsgCount(reader, 200), 2)
+        self.assertEqual(DataBase.GetmsgCount(reader, 100), 1)
+        self.assertEqual(reader.player.message_tick, 2)
+
+    def test_missing_chat_row_reports_zero_and_refuses_new_messages(self):
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=999, message_tick=0))
+
+        self.assertEqual(DataBase.GetmsgCount(reader, 999), 0)
+        self.assertEqual(reader.MessageCount, 0)
+        self.assertFalse(DataBase.Addmsg(reader, 999, 2, 0, 1, "Bob", 1, "Hello"))
+        self.assertEqual(reader.player.message_tick, 0)
+
     def test_get_member_data_falls_back_to_bot_for_unknown_member(self):
         DataBase.createAccount(self.holder(self.make_player()))
         for low_id in ("999", "not-a-number"):

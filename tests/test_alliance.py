@@ -13,6 +13,7 @@ from Packets.Messages.Client.Alliance.Leave_Message import Leave_Message
 from Packets.Messages.Client.Alliance.Promote_Alliance_Member_Message import (
     Promote_Alliance_Member_Message,
 )
+from Packets.Messages.Server.Alliance.AllianceStreamMessage import AllianceStreamMessage
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
@@ -426,6 +427,35 @@ class PromoteMemberTests(AllianceTestCase):
         alice = self.make_account()
         socket = self.promote(alice, 222333444, role=3)
         self.assertEqual(socket.sent, [])
+
+
+class ClubStreamTests(AllianceTestCase):
+    def make_visitor(self):
+        player = self.make_player(
+            token="test-token-bob", name="Bob", low_id=222333444
+        )
+        DataBase.createAccount(self.holder(player))
+        return player
+
+    def test_stream_reads_the_requested_clubs_chat(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_visitor()
+        socket = RecordingSocket()
+
+        AllianceStreamMessage(socket, bob, alice.club_low_id, 0).send()
+
+        self.assertEqual(socket.ids(), [24311])
+        self.assertIn(b"Welcome to your new club!", socket.sent[0])
+
+    def test_stream_for_a_club_without_chat_is_empty(self):
+        bob = self.make_visitor()
+        socket = RecordingSocket()
+
+        AllianceStreamMessage(socket, bob, 999999999, 0).send()
+
+        self.assertEqual(socket.ids(), [24311])
+        self.assertEqual(len(socket.sent[0]), 7 + 1 + 7)
 
 
 if __name__ == "__main__":
