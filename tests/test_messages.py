@@ -2,6 +2,7 @@ import unittest
 
 from Database.DatabaseManager import DataBase
 from Logic.Player import Players
+from Packets.Messages.Client.Login.ClientHelloMessage import ClientHelloMessage
 from Packets.Messages.Client.SetNameMessage import SetNameMessage
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
@@ -108,6 +109,21 @@ class SetNameMessageTests(DatabaseTestCase):
                 message.process()
                 self.assertEqual(player.name, name)
                 self.assertEqual(response_id(socket), 24111)
+
+
+class ClientHelloTests(unittest.TestCase):
+    def test_unsupported_client_gets_login_failed(self):
+        from Logic.Device import Device
+
+        player = Players(Device(None))
+        socket = FakeSocket()
+        message = ClientHelloMessage(socket, player, b"")
+        message.decode()
+        message.process()
+
+        self.assertEqual(player.err_code, 8)
+        self.assertEqual(len(socket.sent), 1)
+        self.assertEqual(response_id(socket), 20103)
 
 
 if __name__ == "__main__":
