@@ -70,6 +70,47 @@ class AccountPersistenceTests(DatabaseTestCase):
         DataBase.loadAccount(self.holder(loaded))
         self.assertEqual(loaded.gems, 1234)
 
+    def test_load_account_keeps_defaults_for_fields_missing_from_older_rows(self):
+        from tinydb import TinyDB
+
+        player = self.make_player()
+        player.gems = 77
+        player.gold = 88
+        DataBase.createAccount(self.holder(player))
+
+        db = TinyDB("Database/Player/data.db")
+        row = db.all()[0]
+        info = row["info"]
+        for field in ("gems", "tutorial", "brawlersTrophies", "UnlockedBrawlers"):
+            del info[field]
+        db.update({"info": info}, doc_ids=[row.doc_id])
+
+        loaded = self.make_player(token="test-token-alice", name="Guest", low_id=0)
+        loaded.gems = 5
+        loaded.tutorial = 2
+        unlocked_before = dict(loaded.BrawlersUnlockedState)
+        DataBase.loadAccount(self.holder(loaded))
+
+        self.assertEqual(loaded.gold, 88)
+        self.assertEqual(loaded.gems, 5)
+        self.assertEqual(loaded.tutorial, 2)
+        self.assertEqual(loaded.BrawlersUnlockedState, unlocked_before)
+        self.assertEqual(loaded.name, "Alice")
+
+    def test_load_account_ignores_a_corrupt_info_value(self):
+        from tinydb import TinyDB
+
+        DataBase.createAccount(self.holder(self.make_player()))
+        db = TinyDB("Database/Player/data.db")
+        row = db.all()[0]
+        db.update({"info": "not-a-mapping"}, doc_ids=[row.doc_id])
+
+        player = self.make_player(token="test-token-alice", name="Guest", low_id=0)
+        player.gems = 5
+        DataBase.loadAccount(self.holder(player))
+        self.assertEqual(player.name, "Guest")
+        self.assertEqual(player.gems, 5)
+
     def test_get_all_players_returns_profile_maps(self):
         DataBase.createAccount(self.holder(self.make_player()))
         DataBase.createAccount(

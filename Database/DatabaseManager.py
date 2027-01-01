@@ -1,6 +1,50 @@
 from Logic.Player import Players, build_brawlers_unlocked_state
 from tinydb import TinyDB, Query
 
+
+# Stored field name -> attribute on the player instance. Keeping the mapping in
+# one place lets newly added fields load from older accounts (missing keys keep
+# the current value instead of raising KeyError).
+ACCOUNT_FIELDS = (
+    ("name", "name"),
+    ("lowID", "low_id"),
+    ("isFBLinked", "IsFacebookLinked"),
+    ("facebookID", "FacebookID"),
+    ("clubID", "club_low_id"),
+    ("clubRole", "club_role"),
+    ("tutorial", "tutorial"),
+    ("leagueReward", "trophy_road"),
+    ("playerExp", "player_experience"),
+    ("cappedExp", "collected_experience"),
+    ("soloWins", "solo_wins"),
+    ("duoWins", "duo_wins"),
+    ("3vs3Wins", "ThreeVSThree_wins"),
+    ("gems", "gems"),
+    ("gold", "gold"),
+    ("starpoints", "star_points"),
+    ("tickets", "tickets"),
+    ("tokensdoubler", "tokensdoubler"),
+    ("availableTokens", "battle_tokens"),
+    ("brawlerID", "brawler_id"),
+    ("skinID", "skin_id"),
+    ("profileIcon", "profile_icon"),
+    ("brawlBoxes", "brawl_boxes"),
+    ("bigBoxes", "big_boxes"),
+    ("brawlersSkins", "brawlers_skins"),
+    ("namecolor", "name_color"),
+    ("gadget", "gadget"),
+    ("starpower", "starpower"),
+    ("DoNotDistrub", "DoNotDistrubMessage"),
+    ("roomID", "room_id"),
+    ("brawlersTrophiesForRank", "brawlers_trophies_in_rank"),
+    ("brawlersUpgradePoints", "brawlers_upgradium"),
+    ("brawlerPowerLevel", "Brawler_level"),
+    ("brawlerStarPower", "Brawler_starPower"),
+    ("brawlerNewTag", "Brawler_newTag"),
+    ("brawlersTrophies", "brawlers_trophies"),
+)
+
+
 class DataBase:
 
 
@@ -8,59 +52,25 @@ class DataBase:
         db = TinyDB('Database/Player/data.db')
         query = Query()
         user_data = db.search(query.token == str(self.player.token))
-        if user_data:
-            self.player.name = user_data[0]["info"]["name"]
-            self.player.low_id = user_data[0]["info"]["lowID"]
-            self.player.IsFacebookLinked = user_data[0]["info"]["isFBLinked"]
-            self.player.FacebookID = user_data[0]["info"]["facebookID"]
-            self.player.club_low_id = user_data[0]["info"]["clubID"]
-            self.player.club_role = user_data[0]["info"]["clubRole"]
-            self.player.tutorial = user_data[0]["info"]["tutorial"]
-            self.player.trophy_road = user_data[0]["info"]["leagueReward"]
-            self.player.player_experience = user_data[0]["info"]["playerExp"]
-            self.player.collected_experience = user_data[0]["info"]["cappedExp"]
-            self.player.solo_wins = user_data[0]["info"]["soloWins"]
-            self.player.duo_wins = user_data[0]["info"]["duoWins"]
-            self.player.ThreeVSThree_wins = user_data[0]["info"]["3vs3Wins"]
-            self.player.gems = user_data[0]["info"]["gems"]
-            self.player.gold = user_data[0]["info"]["gold"]
-            self.player.star_points = user_data[0]["info"]["starpoints"]
-            self.player.tickets = user_data[0]["info"]["tickets"]
-            self.player.tokensdoubler = user_data[0]["info"]["tokensdoubler"]
-            self.player.battle_tokens = user_data[0]["info"]["availableTokens"]
-            self.player.brawler_id = user_data[0]["info"]["brawlerID"]
-            self.player.skin_id = user_data[0]["info"]["skinID"]
-            self.player.profile_icon = user_data[0]["info"]["profileIcon"]
-            self.player.brawl_boxes = user_data[0]["info"]["brawlBoxes"]
-            self.player.big_boxes = user_data[0]["info"]["bigBoxes"]
-            self.player.brawlers_skins = user_data[0]["info"]["brawlersSkins"]
-            self.player.name_color = user_data[0]["info"]["namecolor"]
-            self.player.gadget = user_data[0]["info"]["gadget"]
-            self.player.starpower = user_data[0]["info"]["starpower"]
-            self.player.DoNotDistrubMessage = user_data[0]["info"]["DoNotDistrub"]
-            self.player.room_id = user_data[0]["info"]["roomID"]
-            self.player.brawlers_trophies_in_rank = user_data[0]["info"]["brawlersTrophiesForRank"]
-            self.player.brawlers_upgradium = user_data[0]["info"]["brawlersUpgradePoints"]
-            self.player.Brawler_level = user_data[0]["info"]["brawlerPowerLevel"]
-            self.player.Brawler_starPower = user_data[0]["info"]["brawlerStarPower"]
-            self.player.Brawler_newTag = user_data[0]["info"]["brawlerNewTag"]
-            self.player.brawlers_trophies = user_data[0]["info"]["brawlersTrophies"]
+        if not user_data:
+            return
+        info = user_data[0].get("info")
+        if not isinstance(info, dict):
+            return
 
-            if self.player.UnlockType == "Off":
-                self.player.BrawlersUnlockedState = user_data[0]["info"]["UnlockedBrawlers"]
+        for stored_name, attribute in ACCOUNT_FIELDS:
+            if stored_name in info:
+                setattr(self.player, attribute, info[stored_name])
 
-            player_total_trophies = 0
-            for BrawlerID in self.player.brawlers_trophies.keys():
-                player_total_trophies += self.player.brawlers_trophies[BrawlerID]
-            self.player.trophies = player_total_trophies
-            DataBase.replaceValue(self, 'trophies', self.player.trophies)
+        if self.player.UnlockType == "Off" and "UnlockedBrawlers" in info:
+            self.player.BrawlersUnlockedState = info["UnlockedBrawlers"]
 
-            if self.player.trophies < user_data[0]["info"]["highesttrophies"]:
-                self.player.highest_trophies = user_data[0]["info"]["highesttrophies"]
-            else:
-                self.player.highest_trophies = self.player.trophies
-                
-            DataBase.replaceValue(self, 'highesttrophies', self.player.highest_trophies)
+        self.player.trophies = sum(self.player.brawlers_trophies.values())
+        DataBase.replaceValue(self, 'trophies', self.player.trophies)
+
+        stored_highest = info.get("highesttrophies", 0)
+        self.player.highest_trophies = max(stored_highest, self.player.trophies)
+        DataBase.replaceValue(self, 'highesttrophies', self.player.highest_trophies)
 
     def createAccount(self):
         if self.player.UnlockType == "Off":
