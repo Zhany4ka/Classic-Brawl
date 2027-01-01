@@ -97,7 +97,7 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(socket.closed)
         self.assertEqual(socket.sent, [])
 
-    def test_login_packet_registers_the_client_socket(self):
+    def test_login_packet_registers_and_disconnect_unregisters_the_socket(self):
         class LoginStub:
             def __init__(self, client, player, payload):
                 self.player = player
@@ -110,13 +110,24 @@ class ServerTests(unittest.TestCase):
 
         socket = FakeSocket(frame(10101, b""))
         thread = ClientThread(socket, ("127.0.0.1", 50000))
-        self.addCleanup(Server.Clients["Clients"].pop, "987654321", None)
+        Server.Clients["Clients"].pop("987654321", None)
         with mock.patch.dict(main.packets, {10101: LoginStub}, clear=True):
             thread.run()
 
-        self.assertIn("987654321", Server.Clients["Clients"])
-        self.assertIs(Server.Clients["Clients"]["987654321"]["SocketInfo"], socket)
         self.assertIs(thread.player.ClientDict, Server.Clients)
+        self.assertNotIn("987654321", Server.Clients["Clients"])
+        self.assertEqual(
+            Server.Clients["ClientCounts"], len(Server.Clients["Clients"])
+        )
+
+    def test_disconnect_unregisters_a_known_client_socket(self):
+        Server.Clients["Clients"]["424242"] = {"SocketInfo": FakeSocket()}
+        socket = FakeSocket()
+        thread = ClientThread(socket, ("127.0.0.1", 50000))
+        thread.player.low_id = 424242
+        self.addCleanup(Server.Clients["Clients"].pop, "424242", None)
+        thread.run()
+        self.assertNotIn("424242", Server.Clients["Clients"])
 
     def test_main_reports_listen_failure(self):
         output = StringIO()

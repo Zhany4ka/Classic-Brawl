@@ -128,6 +128,9 @@ class ClientThread(Thread):
 		except Exception as error:
 			_(f'Error while handling client {client_ip}: {error!r}')
 		finally:
+			with Server._thread_lock:
+				Server.Clients["Clients"].pop(str(self.player.low_id), None)
+				Server.Clients["ClientCounts"] = len(Server.Clients["Clients"])
 			try:
 				self.client.close()
 			except OSError:
