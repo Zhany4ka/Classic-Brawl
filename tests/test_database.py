@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from Database.DatabaseManager import DataBase
 from Logic.Device import Device
@@ -88,6 +89,18 @@ class AccountPersistenceTests(DatabaseTestCase):
     def test_database_files_are_created_lazily_in_working_directory(self):
         DataBase.createAccount(self.holder(self.make_player()))
         self.assertTrue((self.tmp / "Database/Player/data.db").exists())
+
+    def test_all_unlock_mode_is_persisted_for_new_accounts(self):
+        player = self.make_player()
+        with mock.patch.object(Players, "UnlockType", "All"):
+            DataBase.createAccount(self.holder(player))
+
+        expected = {str(brawler_id): 1 for brawler_id in Players.brawlers_id}
+        self.assertEqual(player.BrawlersUnlockedState, expected)
+
+        reloaded = self.make_player()
+        DataBase.loadAccount(self.holder(reloaded))
+        self.assertEqual(reloaded.BrawlersUnlockedState, expected)
 
 
 class GameroomPersistenceTests(DatabaseTestCase):
