@@ -33,10 +33,10 @@ class LogicBoxDataCommand(Writer):
         unlocked_brawlers = []
         unlockable_brawlers = []
 
-        for brawlers_id in self.player.BrawlersUnlockedState:
-            if self.player.BrawlersUnlockedState[brawlers_id] == 0:
+        for brawlers_id, unlocked in self.player.BrawlersUnlockedState.items():
+            if unlocked == 0:
                 unlockable_brawlers.append(int(brawlers_id))
-            elif self.player.BrawlersUnlockedState[brawlers_id] == 1 and self.player.Brawler_level[brawlers_id] != 8:
+            elif unlocked == 1 and self.player.Brawler_level.get(brawlers_id, 0) != 8:
                 unlocked_brawlers.append(int(brawlers_id))
 
         # The purchase handlers charge for the box; the encoder only rolls the
@@ -52,13 +52,12 @@ class LogicBoxDataCommand(Writer):
             reward = choices(reward_list, weights=[0.5, 0.15, 0.09, 0.05], k=1)
 
         brawlers_rewarded = []
-        choosed_brawler = choice(unlocked_brawlers)
+        choosed_brawler = choice(unlocked_brawlers) if unlocked_brawlers else None
 
         # Brawler randomizer
         while len(brawlers_rewarded) != self.BoxData[self.box_index]["MaxUpgradePoints"]:
             if len(unlocked_brawlers) < self.BoxData[self.box_index]["MaxUpgradePoints"]:
-                for i in range(len(unlocked_brawlers)):
-                    brawlers_rewarded.append(unlocked_brawlers[i])
+                brawlers_rewarded.extend(unlocked_brawlers)
                 break
             elif choosed_brawler not in brawlers_rewarded:
                 brawlers_rewarded.append(choosed_brawler)

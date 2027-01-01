@@ -289,11 +289,11 @@ class SelectSkinTests(CommandHandlerTestCase):
 
 
 class BoxPurchaseTests(CommandHandlerTestCase):
-    def deterministic_reward(self):
+    def deterministic_reward(self, reward="Nothing"):
         """Force a power-point-only reward so balance checks are exact."""
         stack = ExitStack()
         stack.enter_context(
-            mock.patch.object(box_module, "choices", return_value=["Nothing"])
+            mock.patch.object(box_module, "choices", return_value=[reward])
         )
         stack.enter_context(
             mock.patch.object(
@@ -397,6 +397,35 @@ class BoxPurchaseTests(CommandHandlerTestCase):
 
         self.assertEqual(player.gold, 120)
         self.assertEqual(self.reload().gold, 120)
+
+    def test_opening_a_box_with_no_upgradable_brawlers_still_works(self):
+        player = self.make_rich_account()
+        player.BrawlersUnlockedState = {
+            key: 1 for key in player.BrawlersUnlockedState
+        }
+        player.Brawler_level = {key: 8 for key in player.Brawler_level}
+
+        socket = self.open_box(LogicPurchaseBoxCommand2, player, 5)
+
+        self.assertEqual(socket.ids(), [24111])
+        self.assertEqual(player.gold, 110)
+
+    def test_opening_a_box_with_only_locked_brawlers_unlocks_one(self):
+        player = self.make_rich_account()
+        player.BrawlersUnlockedState = {
+            key: 0 for key in player.BrawlersUnlockedState
+        }
+        socket = RecordingSocket()
+        message = LogicPurchaseBoxCommand2(
+            socket, player, command_payload(0, 0, 0, 0, 5)
+        )
+        message.decode()
+        with self.deterministic_reward("Brawler"):
+            message.process()
+
+        self.assertEqual(socket.ids(), [24111])
+        self.assertEqual(player.BrawlersUnlockedState["0"], 1)
+        self.assertEqual(self.reload().BrawlersUnlockedState["0"], 1)
 
 
 if __name__ == "__main__":
