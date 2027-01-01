@@ -20,6 +20,9 @@ class LogicPurchaseOfferCommand(BSMessageReader):
 
 
     def process(self):
+        if not 0 <= self.offer_index < len(Shop.offers):
+            OutOfSyncMessage(self.client, self.player, 'Unknown offer').send()
+            return
         id = Shop.offers[self.offer_index]['ID']
         type = Shop.offers[self.offer_index]['ShopType']
         cost = Shop.offers[self.offer_index]['Cost']
@@ -51,4 +54,3 @@ class LogicPurchaseOfferCommand(BSMessageReader):
 
         else:
             OutOfSyncMessage(self.client, self.player, f'Claiming offer with type {id} is not supported yet').send()
-

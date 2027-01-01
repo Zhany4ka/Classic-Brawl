@@ -2,6 +2,7 @@ import unittest
 
 from Database.DatabaseManager import DataBase
 from Logic.Shop import Shop
+from Packets.Commands.Client.LogicPurchaseOfferCommand import LogicPurchaseOfferCommand
 from Packets.Commands.Client.LogicPurchaseHeroLvlUpMaterialCommand import (
     LogicPurchaseHeroLvlUpMaterialCommand,
 )
@@ -174,6 +175,36 @@ class GoldPurchaseTests(CommandHandlerTestCase):
 
         loaded = self.reload()
         self.assertEqual((loaded.gold, loaded.gems), (100, 50))
+
+
+class OfferPurchaseTests(CommandHandlerTestCase):
+    def make_message(self, player, offer_index):
+        socket = RecordingSocket()
+        message = LogicPurchaseOfferCommand(
+            socket, player, command_payload(0, 0, 0, 0, offer_index)
+        )
+        message.decode()
+        return message, socket
+
+    def test_unknown_offer_is_reported_without_charging(self):
+        player = self.make_account()
+        player.gems = 500
+        player.star_points = 500
+        DataBase.replaceValue(self.holder(player), "gems", 500)
+        DataBase.replaceValue(self.holder(player), "starpoints", 500)
+
+        for offer_index in (len(Shop.offers), -1, 999):
+            with self.subTest(offer_index=offer_index):
+                message, socket = self.make_message(player, offer_index)
+                message.process()
+                self.assertEqual(
+                    [int.from_bytes(frame[:2], "big") for frame in socket.sent],
+                    [24104],
+                )
+                self.assertEqual((player.gems, player.star_points), (500, 500))
+
+        loaded = self.reload()
+        self.assertEqual((loaded.gems, loaded.star_points), (500, 500))
 
 
 if __name__ == "__main__":
