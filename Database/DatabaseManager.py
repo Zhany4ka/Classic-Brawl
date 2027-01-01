@@ -134,15 +134,11 @@ class DataBase:
 
     def getAllPlayers(self):
         db = TinyDB('Database/Player/data.db')
-        query = Query()
-        name_list =[]
-
-        for i in db.all():
-            token = i['token']
-            name = db.search(query.token == str(token))[0]['info']
-            name_list.append(name)
-
-        return name_list
+        return [
+            account["info"]
+            for account in db.all()
+            if isinstance(account.get("info"), dict)
+        ]
 
     def getSpecifiedValue(self, value_name):
         db = TinyDB('Database/Player/data.db')

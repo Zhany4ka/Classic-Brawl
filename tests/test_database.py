@@ -157,6 +157,16 @@ class AccountPersistenceTests(DatabaseTestCase):
         profiles = DataBase.getAllPlayers(DataBase())
         self.assertEqual(sorted(profile["name"] for profile in profiles), ["Alice", "Bob"])
 
+    def test_get_all_players_skips_rows_without_an_info_map(self):
+        from tinydb import TinyDB
+
+        DataBase.createAccount(self.holder(self.make_player()))
+        db = TinyDB("Database/Player/data.db")
+        db.insert({"token": "test-token-broken", "info": None})
+
+        profiles = DataBase.getAllPlayers(DataBase())
+        self.assertEqual([profile["name"] for profile in profiles], ["Alice"])
+
     def test_get_specified_value_reads_a_stored_field(self):
         player = self.make_player()
         player.gems = 321
