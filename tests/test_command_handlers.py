@@ -87,18 +87,28 @@ class RemoveNewTagTests(CommandHandlerTestCase):
         self.assertEqual(player.Brawler_newTag["0"], 0)
         self.assertEqual(self.reload().Brawler_newTag["0"], 0)
 
-    def test_unknown_brawler_and_already_clear_tag_are_ignored(self):
+    def test_unknown_brawler_is_ignored(self):
         player = self.make_account()
-        player.Brawler_newTag["0"] = 0
         before = dict(player.Brawler_newTag)
 
-        for brawler_id in (999, -1, 0):
+        for brawler_id in (999, -1):
             with self.subTest(brawler_id=brawler_id):
                 message, _socket = self.make_message(player, brawler_id)
                 message.process()
 
         self.assertEqual(player.Brawler_newTag, before)
         self.assertEqual(self.reload().Brawler_newTag, before)
+
+    def test_already_cleared_tag_stays_cleared(self):
+        player = self.make_account()
+        player.Brawler_newTag["0"] = 0
+        DataBase.replaceValue(self.holder(player), "brawlerNewTag", player.Brawler_newTag)
+
+        message, _socket = self.make_message(player, 0)
+        message.process()
+
+        self.assertEqual(player.Brawler_newTag["0"], 0)
+        self.assertEqual(self.reload().Brawler_newTag["0"], 0)
 
 
 if __name__ == "__main__":
