@@ -19,3 +19,6 @@ errors.log
 *.db-journal
 *.db-wal
 *.db-shm
+
+# Runtime account, club, chat and room databases (created on first login).
+Database/**/*.db
