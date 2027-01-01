@@ -1,21 +1,12 @@
 import json
-from Utils.Config import Config
+from Utils.Settings import load_settings
 from Utils.Fingerprint import Fingerprint
 from Files.CsvLogic.Characters import Characters
 from Files.CsvLogic.Skins import Skins
 from Files.CsvLogic.Cards import Cards
 
 class Players:
-	try:
-		config = open('config.json', 'r')
-		content = config.read()
-	except FileNotFoundError:
-		print("Creating config.json...")
-		Config.create_config()
-		config = open('config.json', 'r')
-		content = config.read()
-
-	settings = json.loads(content)
+	settings = load_settings()
 
 	# Player data
 	high_id = 0
