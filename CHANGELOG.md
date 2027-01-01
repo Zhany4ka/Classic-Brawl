@@ -46,6 +46,16 @@ All notable changes to this fork are documented here. The format follows
 - A missing fingerprint or malformed JSON returns `None` instead of leaking
   file handles.
 - The packet factory no longer lists id 14363 twice.
+- Rejected logins (outdated version, maintenance, patch mismatch) now stop
+  processing after `LoginFailed` instead of falling through to the normal
+  login flow.
+- Player names must contain visible characters and no ASCII control
+  characters; whitespace-only names are rejected.
+- `GetMemberData` always initialises the bot fallback, including for unknown
+  or malformed member ids.
+- Disconnected client threads remove their socket from the shared registry and
+  refresh its client count.
+- The null string sentinel decodes to an empty `str` consistently.
 
 ### Security / privacy
 
