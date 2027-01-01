@@ -19,16 +19,16 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(reader.read_string(), b"")
 
     def test_truncated_integer_raises_eof(self):
-        for method in ("read_byte", "read_short", "read_int"):
+        cases = {
+            "read_byte": (b"", lambda reader: reader.read_byte()),
+            "read_short": (b"\x01\x02", lambda reader: reader.read_short(4)),
+            "read_int": (b"\x01\x02", lambda reader: reader.read_int()),
+        }
+        for method, (payload, operation) in cases.items():
             with self.subTest(method=method):
-                reader = BSMessageReader(b"\x01\x02")
+                reader = BSMessageReader(payload)
                 with self.assertRaises(EOFError):
-                    if method == "read_byte":
-                        reader.read_byte()
-                    elif method == "read_short":
-                        reader.read_short(4)
-                    else:
-                        reader.read_int()
+                    operation(reader)
 
     def test_truncated_string_raises_eof(self):
         reader = BSMessageReader((10).to_bytes(4, "big") + b"abc")
