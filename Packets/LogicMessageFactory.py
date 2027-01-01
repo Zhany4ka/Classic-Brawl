@@ -92,7 +92,6 @@ packets = {
     14363: TeamSetLocationMessage,
     14354: TeamChangeMemberSettingsMessage,
     14362: TeamSetRankedLocationMessage,
-    14363: TeamSetLocationMessage,
     14366: PlayerStatusMessage,
     14372: TeamUseGadgetMessage,
 
