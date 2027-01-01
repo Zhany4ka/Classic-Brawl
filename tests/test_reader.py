@@ -14,9 +14,9 @@ class ReaderTests(unittest.TestCase):
         reader = BSMessageReader(payload)
         self.assertEqual(reader.read_string(), "héll")
 
-    def test_null_string_sentinel_returns_empty_bytes(self):
+    def test_null_string_sentinel_returns_empty_string(self):
         reader = BSMessageReader(b"\xff\xff\xff\xff")
-        self.assertEqual(reader.read_string(), b"")
+        self.assertEqual(reader.read_string(), "")
 
     def test_truncated_integer_raises_eof(self):
         cases = {

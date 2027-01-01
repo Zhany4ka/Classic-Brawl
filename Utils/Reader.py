@@ -58,7 +58,7 @@ class BSMessageReader(BufferedReader):
     def read_string(self):
         length = self.read_int()
         if length == pow(2, 32) - 1:
-            return b""
+            return ""
         try:
             decoded = self.read_exact(length)
         except MemoryError:
