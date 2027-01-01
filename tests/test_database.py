@@ -412,12 +412,23 @@ class ClubPersistenceTests(DatabaseTestCase):
 
         DataBase.AddMember(reader, self.CLUB_ID, 123456789, "Alice", 0)
 
-        with self.assertRaises(IndexError):
-            DataBase.loadClub(SimpleNamespace(), self.CLUB_ID)
+        self.assertFalse(DataBase.loadClub(SimpleNamespace(), self.CLUB_ID))
         from tinydb import TinyDB
 
         self.assertEqual(TinyDB("Database/Club/club.db").all(), [])
         self.assertEqual(TinyDB("Database/Club/chat.db").all(), [])
+
+    def test_loading_an_unknown_club_reports_false(self):
+        for club_id in (123456, 0):
+            with self.subTest(club_id=club_id):
+                self.assertFalse(DataBase.loadClub(SimpleNamespace(), club_id))
+
+    def test_adding_a_member_to_an_unknown_club_is_ignored(self):
+        from tinydb import TinyDB
+
+        reader = SimpleNamespace(player=SimpleNamespace(club_low_id=999))
+        self.assertFalse(DataBase.AddMember(reader, 999, 123456789, "Alice", 1))
+        self.assertEqual(TinyDB("Database/Club/club.db").all(), [])
 
     def test_replace_club_settings(self):
         DataBase.createClub(self.club_holder(), self.CLUB_ID)

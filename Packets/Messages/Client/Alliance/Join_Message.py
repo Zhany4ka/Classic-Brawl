@@ -15,10 +15,17 @@ class Join_Message(BSMessageReader):
         self.client = client
 
     def decode(self):
-        self.player.club_high_id = self.read_int()
-        self.player.club_low_id = self.read_int()
+        self.club_high_id = self.read_int()
+        self.club_low_id = self.read_int()
 
     def process(self):
+        if self.player.club_low_id != 0 or self.club_low_id == 0:
+            return
+        if not DataBase.loadClub(self, self.club_low_id):
+            return
+
+        self.player.club_high_id = self.club_high_id
+        self.player.club_low_id = self.club_low_id
         self.player.club_role = 1
         DataBase.replaceValue(self, 'clubRole', 1)
         DataBase.replaceValue(self, 'clubID', self.player.club_low_id)

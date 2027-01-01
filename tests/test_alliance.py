@@ -4,6 +4,7 @@ from tinydb import TinyDB
 
 from Database.DatabaseManager import DataBase
 from Packets.Messages.Client.Alliance.Create_Message import Create_Message
+from Packets.Messages.Client.Alliance.Join_Message import Join_Message
 from Utils.Writer import Writer
 from tests.test_database import DatabaseTestCase
 
@@ -33,6 +34,13 @@ def create_club_payload(
     writer.writeString(description)
     for value in (0, badge, 0, 1, club_type, required, family):
         writer.writeVint(value)
+    return writer.buffer
+
+
+def join_club_payload(club_id, high_id=0):
+    writer = Writer(None)
+    writer.writeInt(high_id)
+    writer.writeInt(club_id)
     return writer.buffer
 
 
@@ -113,6 +121,71 @@ class CreateClubTests(AllianceTestCase):
 
         self.assertEqual(self.club_rows(), [])
         self.assertEqual(self.reload().club_low_id, 0)
+
+
+class JoinClubTests(AllianceTestCase):
+    def make_other_player(self, name="Bob", low_id=222333444):
+        player = self.make_player(
+            token="test-token-" + name.lower(), name=name, low_id=low_id
+        )
+        DataBase.createAccount(self.holder(player))
+        return player
+
+    def join(self, player, club_id):
+        socket = RecordingSocket()
+        message = Join_Message(socket, player, join_club_payload(club_id))
+        message.decode()
+        message.process()
+        return socket
+
+    def reload_other(self, name="Bob"):
+        player = self.make_player(token="test-token-" + name.lower())
+        DataBase.loadAccount(self.holder(player))
+        return player
+
+    def test_joining_an_existing_club_adds_the_member(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_other_player()
+
+        socket = self.join(bob, alice.club_low_id)
+
+        self.assertEqual(socket.ids()[:3], [24333, 24399, 24311])
+        self.assertEqual(bob.club_low_id, alice.club_low_id)
+        self.assertEqual(bob.club_role, 1)
+        row = self.club_rows()[0]
+        self.assertEqual(row["info"]["members"]["totalmembers"], 2)
+        self.assertIn(str(bob.low_id), row["info"]["members"])
+        loaded = self.reload_other()
+        self.assertEqual(loaded.club_low_id, alice.club_low_id)
+        self.assertEqual(loaded.club_role, 1)
+
+    def test_joining_a_missing_club_changes_nothing(self):
+        bob = self.make_other_player()
+
+        socket = self.join(bob, 999999999)
+
+        self.assertEqual(bob.club_low_id, 0)
+        self.assertEqual(socket.sent, [])
+        self.assertEqual(self.club_rows(), [])
+        self.assertEqual(self.reload_other().club_low_id, 0)
+
+    def test_joining_while_already_in_a_club_is_ignored(self):
+        alice = self.make_account()
+        self.make_club(alice)
+        bob = self.make_other_player()
+        self.join(bob, alice.club_low_id)
+
+        carol = self.make_other_player(name="Carol", low_id=333444555)
+        self.make_club(carol, name="Other Club")
+        socket = self.join(bob, carol.club_low_id)
+
+        self.assertEqual(bob.club_low_id, alice.club_low_id)
+        self.assertEqual(socket.sent, [])
+        rows = {row["clubID"]: row for row in self.club_rows()}
+        self.assertEqual(rows[carol.club_low_id]["info"]["members"]["totalmembers"], 1)
+        self.assertNotIn(str(bob.low_id), rows[carol.club_low_id]["info"]["members"])
+        self.assertEqual(rows[alice.club_low_id]["info"]["members"]["totalmembers"], 2)
 
 
 if __name__ == "__main__":

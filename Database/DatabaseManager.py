@@ -354,6 +354,8 @@ class DataBase:
         db = TinyDB('Database/Club/club.db')
         query = Query()
         data = db.search(query.clubID == clubid)
+        if not data:
+            return False
         club_data = data[0]
         self.plrids = []
         self.clubName = club_data["info"]["name"]
@@ -368,12 +370,15 @@ class DataBase:
         for plridentifier, data in club_data["info"]["members"].items():
             if plridentifier != "totalmembers":
                 self.plrids.append(int(plridentifier))
+        return True
 
     def AddMember(self, AllianceID, PlayerID, PlayerName, Action):
         db = TinyDB('Database/Club/club.db')
         chatdb = TinyDB('Database/Club/chat.db')
         query = Query()
         data = db.search(query.clubID == self.player.club_low_id)
+        if not data:
+            return False
         data = data[0]
 
         if Action == 0:
@@ -395,6 +400,7 @@ class DataBase:
                 db.update(data, query.clubID == self.player.club_low_id)
             except (KeyError, ValueError):
                 pass
+        return True
 
     def GetMemberData(self, Low_id):
         # Fall back to a bot profile when the member has no stored account.
