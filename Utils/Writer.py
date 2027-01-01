@@ -1,4 +1,3 @@
-from Database.DatabaseManager import DataBase
 from Utils.Settings import load_settings
 
 
@@ -16,6 +15,7 @@ def _packet_settings_cached():
 def _should_log_packets():
     return bool(_packet_settings_cached().get("ShowPacketsInLog"))
 
+
 class Writer:
     def __init__(self, client, endian: str = 'big'):
         self.client = client
@@ -29,8 +29,8 @@ class Writer:
         self.buffer += integer.to_bytes(length, self.endian, signed=False)
     
     def writeArrayVint(self, data):
-    	for x in data:
-    		self.writeVint(x)
+        for x in data:
+            self.writeVint(x)
 
     def writeUInt8(self, integer: int):
         self.writeUInteger(integer)
@@ -48,81 +48,31 @@ class Writer:
 
             self.buffer += bytes.fromhex(''.join(data.split()).replace('-', ''))
 
-    def send(self):
+    def _frame(self):
+        """Run ``encode()`` and return the complete framed packet."""
         self.encode()
         packet = self.buffer
         self.buffer = self.id.to_bytes(2, 'big', signed=True)
         self.writeInt(len(packet), 3)
-        if hasattr(self, 'version'):
-            self.writeInt16(self.version)
-        else:
-            self.writeInt16(0)
+        self.writeInt16(getattr(self, 'version', 0))
         self.buffer += packet + b'\xff\xff\x00\x00\x00\x00\x00'
-        self.client.send(self.buffer)
+        return self.buffer
+
+    def _log_packet(self):
         if _should_log_packets():
             print(self.id, self.__class__.__name__)
 
-    def sendToAll(self):
-        if self.player.ClubID != 0:
-            self.encode()
-            packet = self.buffer
-            self.buffer = self.id.to_bytes(2, 'big', signed=True)
-            self.writeInt(len(packet), 3)
-            if hasattr(self, 'version'):
-                self.writeInt16(self.version)
-            else:
-                self.writeInt16(0)
-            self.buffer += packet + b'\xff\xff\x00\x00\x00\x00\x00'
-            for Client in range(self.player.ClientDict["ClientCounts"]):
-                for client_id, value in self.player.ClientDict["Clients"].items():
-                    DataBase.loadOtherAccount(self, int(client_id))
-                    if self.ClubID == self.player.ClubID:
-                        self.player.ClientDict["Clients"][str(client_id)]["SocketInfo"].send(self.buffer)
-                break
-            if _should_log_packets():
-                print(self.id, self.__class__.__name__)
-
-    def sendToOthers(self):
-        if self.player.ClubID != 0:
-            self.encode()
-            packet = self.buffer
-            self.buffer = self.id.to_bytes(2, 'big', signed=True)
-            self.writeInt(len(packet), 3)
-            if hasattr(self, 'version'):
-                self.writeInt16(self.version)
-            else:
-                self.writeInt16(0)
-            self.buffer += packet + b'\xff\xff\x00\x00\x00\x00\x00'
-            for Client in range(self.player.ClientDict["ClientCounts"]):
-                for client_id, value in self.player.ClientDict["Clients"].items():
-                    DataBase.loadOtherAccount(self, int(client_id))
-                    if client_id != self.player.LowID and self.ClubID == self.player.ClubID:
-                        self.player.ClientDict["Clients"][str(client_id)]["SocketInfo"].send(self.buffer)
-                break
-            if _should_log_packets():
-                print(self.id, self.__class__.__name__)
+    def send(self):
+        self.client.send(self._frame())
+        self._log_packet()
 
     def sendWithLowID(self, low_id):
         try:
-            self.encode()
-            packet = self.buffer
-            self.buffer = self.id.to_bytes(2, 'big', signed=True)
-            self.writeInt(len(packet), 3)
-            if hasattr(self, 'version'):
-                self.writeInt16(self.version)
-            else:
-                self.writeInt16(0)
-            self.buffer += packet + b'\xff\xff\x00\x00\x00\x00\x00'
-            for PlayerSocket in range(self.player.ClientDict["ClientCounts"]):
-                self.player.ClientDict["Clients"][str(low_id)]["SocketInfo"].send(self.buffer)
-                break
-        except:
+            framed = self._frame()
+            self.player.ClientDict["Clients"][str(low_id)]["SocketInfo"].send(framed)
+        except (KeyError, AttributeError, OSError, TypeError):
             pass
-
-        if _should_log_packets():
-            print(self.id, self.__class__.__name__)
-
-        
+        self._log_packet()
 
     def writeVint(self, data, rotate: bool = True):
         final = b''
@@ -156,7 +106,6 @@ class Writer:
             self.buffer += encoded
 
     def write_string_reference(self, string: str = None):
-
         encoded = string.encode('utf-8')
         self.writeInt16(0)
         self.writeVint(len(encoded))
